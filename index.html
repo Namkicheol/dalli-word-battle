@@ -18,6 +18,21 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align
 .gem-stone{position:relative;display:block;width:24px;height:19px;clip-path:polygon(23% 0,77% 0,100% 35%,50% 100%,0 35%);background:linear-gradient(155deg,#e7fffb 0 31%,#61f5da 31% 55%,#26b9a7 55% 74%,#1c756b 74%)}
 .gem-stone::after{content:"";position:absolute;inset:0;clip-path:polygon(23% 0,50% 100%,33% 38%,77% 0);background:#d7ffff88}
 #result #gemReward{color:#b1fff0;font-weight:900}
+.gem-wallet:hover{background:#20504b;border-color:#88e5d5}
+.shop-dialog{width:min(500px,calc(100% - 24px));max-height:min(85svh,520px);overflow:auto;
+  padding:16px;background:#182719;color:#eff9e7;border:3px solid #81b86c;box-shadow:0 8px #0d190f}
+.shop-dialog::backdrop{background:#071108b8}
+.shop-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.shop-heading h2{margin:0}
+.shop-balance{margin:4px 0 12px;color:#b1fff0;font-weight:850}
+.shop-items{padding:0;margin:0;list-style:none;display:grid;gap:7px}
+.shop-item{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:8px;
+  padding:8px;background:#263929;border:1px solid #53754d}
+.shop-item canvas{width:38px;height:38px;image-rendering:pixelated}
+.shop-item strong,.shop-item small{display:block}
+.shop-item small{color:#c1d3b6;font-size:.78rem}
+.shop-item button{min-height:43px;padding-inline:8px}
+#shopStatus{min-height:1.5em;margin:8px 0 0;color:#ccf5ba}
 #sound{justify-self:end;min-height:44px;padding:5px 10px}
 .brand{display:flex;align-items:center;gap:10px}
 .block{width:19px;height:19px;background:#854d2e;box-shadow:inset 0 6px #83d959,inset -4px -4px #5b392b;border:2px solid #10170f}
@@ -139,10 +154,10 @@ html.keyboard-open .shell{
 <div class="wrap">
   <header>
     <span class="brand"><span class="block" aria-hidden="true"></span>끝말잇기 배틀</span>
-    <div class="gem-wallet" role="status" aria-label="보석 개수">
+    <button id="gemShopButton" class="gem-wallet" type="button" aria-haspopup="dialog" aria-label="아이템 상점, 보석 0개">
       <span class="gem-stone" aria-hidden="true"></span>
       <span id="gemCount">0</span>
-    </div>
+    </button>
     <button id="sound" class="flat" type="button" aria-pressed="true">소리 켜짐</button>
   </header>
   <main class="shell">
@@ -312,6 +327,31 @@ WordNet was used to help with the initial POS assignment:
       <ol id="log" class="log" aria-label="지금까지 나온 단어"></ol>
     </section>
   </main>
+  <dialog id="shop" class="shop-dialog" aria-labelledby="shopTitle">
+    <div class="shop-heading">
+      <h2 id="shopTitle">아이템 상점</h2>
+      <button id="closeShop" class="flat" type="button">닫기</button>
+    </div>
+    <p class="shop-balance">보석 <span id="shopGems">0</span>개</p>
+    <ul class="shop-items">
+      <li class="shop-item">
+        <canvas data-gear-icon="sword" width="16" height="16" aria-hidden="true"></canvas>
+        <div><strong>검</strong><small id="swordState">보석 6개</small></div>
+        <button id="swordAction" class="pixel" type="button" data-item="sword" aria-label="검 구매, 보석 6개">구매</button>
+      </li>
+      <li class="shop-item">
+        <canvas data-gear-icon="armor" width="16" height="16" aria-hidden="true"></canvas>
+        <div><strong>갑옷</strong><small id="armorState">보석 12개</small></div>
+        <button id="armorAction" class="pixel" type="button" data-item="armor" aria-label="갑옷 구매, 보석 12개">구매</button>
+      </li>
+      <li class="shop-item">
+        <canvas data-gear-icon="shield" width="16" height="16" aria-hidden="true"></canvas>
+        <div><strong>방패</strong><small id="shieldState">보석 8개</small></div>
+        <button id="shieldAction" class="pixel" type="button" data-item="shield" aria-label="방패 구매, 보석 8개">구매</button>
+      </li>
+    </ul>
+    <p id="shopStatus" role="status"></p>
+  </dialog>
 </div>
 <script type="text/plain" id="standard-words">
 가가 가가대소 가가대소하다 가가례 가가린 가가문전 가가방 가가성자 가가하다 가가호호 가각 가각고 가각본 가각하다 가각히 가간 가간사 가간섭성 가간섭성도 가간집물 가감 가감되다 가감례 가감법 가감변
@@ -16520,39 +16560,104 @@ const initialChanges = {
 const levels = {easy:"약", normal:"중", hard:"강"};
 const $ = id => document.getElementById(id);
 const gemRewards = {easy:2, normal:4, hard:13};
-const gemKey = "dalli-word-battle:gems:v1";
+const legacyGemKey = "dalli-word-battle:gems:v1";
+const walletKey = "dalli-word-battle:wallet:v2";
+const items = {
+  sword:{name:"검",price:6},
+  armor:{name:"갑옷",price:12},
+  shield:{name:"방패",price:8}
+};
 
-function storedGems() {
+function gemAmount(value) {
+  return Number.isSafeInteger(value) && value >= 0 ? value : 0;
+}
+
+function readWallet() {
   try {
-    const total = Number(localStorage.getItem(gemKey));
-    return Number.isSafeInteger(total) && total >= 0 ? total : 0;
+    const legacy = gemAmount(Number(localStorage.getItem(legacyGemKey)));
+    const saved = JSON.parse(localStorage.getItem(walletKey));
+    if (!saved) return {gems:legacy, legacy, gear:{}};
+    const recorded = gemAmount(saved.legacy);
+    const gear = {};
+    for (const id of Object.keys(items)) {
+      if (saved.gear?.[id] === "equipped" || saved.gear?.[id] === "owned") gear[id] = saved.gear[id];
+    }
+    return {gems:gemAmount(saved.gems) + Math.max(0, legacy-recorded), legacy:Math.max(legacy,recorded), gear};
   } catch {
-    return 0;
+    return null;
   }
 }
 
-let gems = storedGems();
-function showGems() {
-  $("gemCount").textContent = gems.toLocaleString("ko-KR");
+let wallet = readWallet() ?? {gems:0, legacy:0, gear:{}};
+function showWallet() {
+  const formatted = wallet.gems.toLocaleString("ko-KR");
+  $("gemCount").textContent = $("shopGems").textContent = formatted;
+  $("gemShopButton").setAttribute("aria-label", "아이템 상점, 보석 " + formatted + "개");
+  for (const [id,item] of Object.entries(items)) {
+    const state = wallet.gear[id];
+    const button = $(id+"Action");
+    const label = state === "equipped" ? "해제" : state === "owned" ? "장착" : "구매";
+    button.textContent = label;
+    button.disabled = !state && wallet.gems < item.price;
+    button.dataset.action = state === "equipped" ? "unequip" : state === "owned" ? "equip" : "buy";
+    button.setAttribute("aria-label", item.name + " " + label + (!state ? ", 보석 " + item.price + "개" : ""));
+    $(id+"State").textContent = state === "equipped" ? "장착 중" : state === "owned" ? "보유 중" : "보석 " + item.price + "개";
+  }
 }
-showGems();
+showWallet();
 
 window.addEventListener("storage", event => {
-  if (event.key === gemKey || event.key === null) {
-    gems = storedGems();
-    showGems();
+  if (event.key === walletKey || event.key === legacyGemKey || event.key === null) {
+    wallet = readWallet() ?? wallet;
+    showWallet();
   }
 });
 
-function addGems(amount) {
-  const add = () => {
-    gems = Math.max(gems, storedGems()) + amount;
-    try { localStorage.setItem(gemKey, String(gems)); } catch {}
-    showGems();
+function changeWallet(change) {
+  const update = () => {
+    wallet = readWallet() ?? wallet;
+    change(wallet);
+    try { localStorage.setItem(walletKey, JSON.stringify(wallet)); } catch {}
+    showWallet();
   };
-  if (navigator.locks) navigator.locks.request(gemKey, add).catch(add);
-  else add();
+  if (navigator.locks) navigator.locks.request(legacyGemKey, update).catch(update);
+  else update();
 }
+
+function addGems(amount) {
+  changeWallet(current => { current.gems += amount; });
+}
+
+$("gemShopButton").addEventListener("click", () => {
+  $("word").blur();
+  stopVoice();
+  $("shopStatus").textContent = "";
+  wallet = readWallet() ?? wallet;
+  showWallet();
+  $("shop").showModal();
+});
+$("closeShop").addEventListener("click", () => $("shop").close());
+document.querySelectorAll("[data-item]").forEach(button => {
+  button.addEventListener("click", () => {
+    const {item:id,action} = button.dataset;
+    const item = items[id];
+    changeWallet(current => {
+      const state = current.gear[id];
+      if (action === "buy" && !state && current.gems >= item.price) {
+        current.gems -= item.price;
+        current.gear[id] = "equipped";
+        $("shopStatus").textContent = item.name + " 아이템을 사서 장착했어.";
+      } else if (action === "equip" && state === "owned") {
+        current.gear[id] = "equipped";
+        $("shopStatus").textContent = item.name + " 아이템을 장착했어.";
+      } else if (action === "unequip" && state === "equipped") {
+        current.gear[id] = "owned";
+        $("shopStatus").textContent = item.name + " 아이템을 벗었어.";
+      }
+    });
+  });
+});
+
 const viewport = window.visualViewport;
 if (viewport) {
   const root = document.documentElement;
@@ -16575,11 +16680,13 @@ if (viewport) {
   window.addEventListener("resize", resizeGame);
   $("word").addEventListener("focus", () => requestAnimationFrame(resizeGame));
   $("word").addEventListener("blur", () => requestAnimationFrame(resizeGame));
-  $("match").addEventListener("pointerdown", event => {
+  const keepEntryFocused = event => {
     if (root.classList.contains("keyboard-open") && event.target.closest("button")) {
       event.preventDefault();
     }
-  });
+  };
+  $("match").addEventListener("pointerdown", keepEntryFocused);
+  $("gemShopButton").addEventListener("pointerdown", keepEntryFocused);
   $("keyboardDone").addEventListener("click", () => {
     $("word").blur();
     resizeGame();
@@ -17084,6 +17191,48 @@ const sprites = {
   }
 };
 
+const gearArt = {
+  sword:{
+    position:[4,-18],
+    colors:{X:"#183047",A:"#e1f8fc",B:"#7cd7ef",C:"#3883b3",D:"#ffcc62",E:"#8c502e"},
+    rows:["........X",".......XA","......XAB",".....XABC","....XABCX","...XABCX","..XABCX",
+      ".XABCX.","XDXCX..","XDDX...","XEXDD..","XEXXX..","DX....."]
+  },
+  armor:{
+    position:[-6,-12],
+    colors:{X:"#20304f",A:"#9abdfa",B:"#5375ca",C:"#334c92",D:"#d3ecff"},
+    rows:["XXX....XXX","XABXXXXBAX","XABDAADABX","X.BABBBB.X","..XBBBCX..","..XBCBCX..","..XBCCBX..","..XXXXXX.."]
+  },
+  shield:{
+    position:[-12,-13],
+    colors:{X:"#332544",A:"#ffcf6e",B:"#dca862",C:"#548a99",D:"#34677f",E:"#9ae8e4"},
+    rows:["..XXXX..",".XAABAX.","XAACCAAX","XACEECAX","XACEEBAX",
+      "XABDCBAX",".XABBAX.","..XAAX..","...XX..."]
+  }
+};
+
+function drawGear(context, id, x, y, scale) {
+  const gear = gearArt[id];
+  for (const [row,line] of gear.rows.entries()) {
+    const top = Math.round(y + row*scale);
+    const height = Math.round(y + (row+1)*scale) - top;
+    for (const [column,color] of [...line].entries()) {
+      if (color === ".") continue;
+      const left = Math.round(x + column*scale);
+      const width = Math.round(x + (column+1)*scale) - left;
+      context.fillStyle = gear.colors[color];
+      context.fillRect(left,top,width,height);
+    }
+  }
+}
+
+for (const icon of document.querySelectorAll("[data-gear-icon]")) {
+  const id = icon.dataset.gearIcon;
+  const x = Math.floor((16 - Math.max(...gearArt[id].rows.map(row => row.length))) / 2);
+  const y = Math.floor((16 - gearArt[id].rows.length) / 2);
+  drawGear(icon.getContext("2d"),id,x,y,1);
+}
+
 function fill(x, y, width, height, color) {
   pixel.fillStyle = color;
   pixel.fillRect(Math.round(x), Math.round(y), width, height);
@@ -17121,6 +17270,13 @@ function fighter(x, foot, facing, sprite, action, happy = false) {
       const w = Math.round(left + (x+1)*size) - drawX;
       const h = Math.round((y+1-height)*size) - drawY;
       fill(drawX, drawY, w, h, sprite.colors[code]);
+    }
+  }
+  if (sprite === sprites.player) {
+    for (const id of ["armor","shield","sword"]) {
+      if (wallet.gear[id] !== "equipped") continue;
+      const [x,y] = gearArt[id].position;
+      drawGear(pixel,id,x*size,y*size,size);
     }
   }
   if (happy) {
