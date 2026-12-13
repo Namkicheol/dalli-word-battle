@@ -31,6 +31,12 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align
 .shop-item canvas{width:38px;height:38px;image-rendering:pixelated}
 .shop-item strong,.shop-item small{display:block}
 .shop-item small{color:#c1d3b6;font-size:.78rem}
+.shop-item .item-effect{color:#a7e8d6}
+.sword-skill{color:#ddfbff;border-color:#79adc7;background:#27414b}
+.cut-word{color:#9de8f0;font-weight:900}
+.cut-options{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.cut-options .pixel{min-height:56px;overflow-wrap:anywhere}
+.cut-options strong,.cut-options small{display:block}
 .shop-item button{min-height:43px;padding-inline:8px}
 #shopStatus{min-height:1.5em;margin:8px 0 0;color:#ccf5ba}
 #sound{justify-self:end;min-height:44px;padding:5px 10px}
@@ -316,6 +322,7 @@ WordNet was used to help with the initial POS assignment:
       <div class="actions" id="tools">
         <button id="hint" class="flat" type="button">힌트</button>
         <button id="voice" class="flat" type="button">🎙 말하기</button>
+        <button id="swordSkill" class="flat sword-skill" type="button" aria-haspopup="dialog" hidden>⚔ 검 기술</button>
         <button id="giveUp" class="flat" type="button">그만하기</button>
       </div>
       <div id="result" hidden>
@@ -336,21 +343,32 @@ WordNet was used to help with the initial POS assignment:
     <ul class="shop-items">
       <li class="shop-item">
         <canvas data-gear-icon="sword" width="16" height="16" aria-hidden="true"></canvas>
-        <div><strong>검</strong><small id="swordState">보석 6개</small></div>
+        <div><strong>검</strong><small id="swordState">보석 6개</small><small class="item-effect">한 판에 한 번 단어를 반으로 자르기</small></div>
         <button id="swordAction" class="pixel" type="button" data-item="sword" aria-label="검 구매, 보석 6개">구매</button>
       </li>
       <li class="shop-item">
         <canvas data-gear-icon="armor" width="16" height="16" aria-hidden="true"></canvas>
-        <div><strong>갑옷</strong><small id="armorState">보석 12개</small></div>
+        <div><strong>갑옷</strong><small id="armorState">보석 12개</small><small class="item-effect">장착하면 컴퓨터의 한방 단어 막기</small></div>
         <button id="armorAction" class="pixel" type="button" data-item="armor" aria-label="갑옷 구매, 보석 12개">구매</button>
       </li>
       <li class="shop-item">
         <canvas data-gear-icon="shield" width="16" height="16" aria-hidden="true"></canvas>
-        <div><strong>방패</strong><small id="shieldState">보석 8개</small></div>
+        <div><strong>방패</strong><small id="shieldState">보석 8개</small><small class="item-effect">장착하면 컴퓨터의 한방 단어 막기</small></div>
         <button id="shieldAction" class="pixel" type="button" data-item="shield" aria-label="방패 구매, 보석 8개">구매</button>
       </li>
     </ul>
     <p id="shopStatus" role="status"></p>
+  </dialog>
+  <dialog id="swordCut" class="shop-dialog" aria-labelledby="cutTitle">
+    <div class="shop-heading">
+      <h2 id="cutTitle">검으로 단어 자르기</h2>
+      <button id="cancelCut" class="flat" type="button">취소</button>
+    </div>
+    <p><span id="cutWord" class="cut-word"></span>의 어느 쪽으로 이을까?</p>
+    <div class="cut-options">
+      <button class="pixel" type="button" data-cut="0"><strong></strong><small></small></button>
+      <button class="pixel" type="button" data-cut="1"><strong></strong><small></small></button>
+    </div>
   </dialog>
 </div>
 <script type="text/plain" id="standard-words">
@@ -16461,7 +16479,7 @@ const koreanFamiliar = new Set(`
 장미 장갑 장수풍뎅이 장난감 장미꽃 장화 장작 장독대 장어 장수말벌 장난 주스 주머니 주먹 주사위 주방 주전자 주인
 스키 스케치북 스피커 스티커 스웨터 스페인 키위 키보드 위층 위로 위성 위키 튜브 브로콜리 브이 로봇 로켓 로또
 바나나 바다 바람 바늘 바위 바닷가 바위산 바닥 바다표범 바나나우유 닭고기 고양이 고래 고무줄 고추 고구마 고등어 고라니
-마차 마을 마법 마늘 마당 마늘빵 마라톤 마트 마우스 마법사 물고기 물개 물병 물통 물결 물감 물방울 물놀이 물약
+마차 마을 마법 마늘 마당 마그네슘 마늘빵 마라톤 마트 마우스 마법사 물고기 물개 물병 물통 물결 물감 물방울 물놀이 물약
 기린 기차 기차역 기차표 기름 기러기 기분 기계 기사 역사 역무원
 소나무 목수 목도리 목화 목걸이 모기 모자 모닥불 모래 모래성 모퉁이 모과 모피
 라면 라디오 라쿤 라일락 면봉 면도기 봉투 봉숭아 투수 투명 유리 유모차 유리창 유령 유자 유자차
@@ -16589,6 +16607,7 @@ function readWallet() {
 }
 
 let wallet = readWallet() ?? {gems:0, legacy:0, gear:{}};
+let round;
 function showWallet() {
   const formatted = wallet.gems.toLocaleString("ko-KR");
   $("gemCount").textContent = $("shopGems").textContent = formatted;
@@ -16603,6 +16622,7 @@ function showWallet() {
     button.setAttribute("aria-label", item.name + " " + label + (!state ? ", 보석 " + item.price + "개" : ""));
     $(id+"State").textContent = state === "equipped" ? "장착 중" : state === "owned" ? "보유 중" : "보석 " + item.price + "개";
   }
+  showSwordSkill();
 }
 showWallet();
 
@@ -16693,7 +16713,6 @@ if (viewport) {
   });
   resizeGame();
 }
-let round;
 let timer;
 let composing = false;
 let activeSpeech;
@@ -16845,11 +16864,18 @@ function familiarOptions(letter) {
     .filter(word => !round.used.has(word));
 }
 
+function oneShotGuard() {
+  if (wallet.gear.shield === "equipped") return "방패";
+  if (wallet.gear.armor === "equipped") return "갑옷";
+  return "";
+}
+
 function cpuAnswer(letter) {
+  const allowTrap = round.count > 1 && !oneShotGuard();
   const options = familiarOptions(letter);
   const scored = options
     .map(word => ({word, replies:replyCount(word)}))
-    .filter(option => round.count > 1 || option.replies > 0);
+    .filter(option => allowTrap || option.replies > 0);
   if (round.level === "hard") {
     scored.sort((a, b) => a.replies - b.replies ||
       Number(trapEndings.has(last(b.word))) - Number(trapEndings.has(last(a.word))));
@@ -16880,7 +16906,7 @@ function start(level) {
   clearTimeout(timer);
   stopVoice();
   ({words:lexicon, starts:starting, commonStarts:familiarStarting} = dictionaries[selectedLanguage]);
-  round = {language:selectedLanguage, speak:false, level, used:new Set(), usedStarts:new Map(), previous:"", state:"player", count:0, attack:null, feedback:null, winner:null};
+  round = {language:selectedLanguage, speak:false, level, used:new Set(), usedStarts:new Map(), previous:"", state:"player", count:0, attack:null, feedback:null, winner:null, cut:"", swordUsed:false};
   composing = false;
   showMatch(true);
   $("mode").textContent = (round.language === "en" ? "English · " : "난이도 ") + levels[level];
@@ -16899,12 +16925,14 @@ function start(level) {
 
 function setLocks(busy) {
   $("submit").disabled = $("hint").disabled = $("voice").disabled = busy;
+  showSwordSkill();
 }
 
 function addWord(word, who) {
   round.used.add(word);
   round.usedStarts.set(word[0], (round.usedStarts.get(word[0]) || 0) + 1);
   round.previous = word;
+  round.cut = "";
   round.attack = {who, letter:last(word), time:performance.now()};
   const pitch = who === "player" ? 660 : 460;
   const rate = who === "player" ? 1.08 : .93;
@@ -16922,7 +16950,7 @@ function addWord(word, who) {
   $("log").append(entry);
 }
 
-function finish(won, blocked = false) {
+function finish(won, blocked = false, defense = "") {
   if (round.state === "finished") return;
   clearTimeout(timer);
   stopVoice();
@@ -16942,9 +16970,10 @@ function finish(won, blocked = false) {
   status("");
   $("resultTitle").textContent = won ? "달리 승리!" : "컴퓨터 승리!";
   $("summary").textContent = won
-    ? "컴퓨터가 첫 글자가 " + firstLetterText(last(round.previous)) + "인 단어를 찾지 못했어."
+    ? (defense ? defense + " 덕분에 컴퓨터의 한방 단어를 막았어!"
+      : "컴퓨터가 첫 글자가 " + firstLetterText(last(round.previous)) + "인 단어를 찾지 못했어.")
     : blocked
-      ? "첫 글자가 " + firstLetterText(last(round.previous)) + "인 단어가 남아 있지 않아."
+      ? "첫 글자가 " + firstLetterText(chainLetter()) + "인 단어가 남아 있지 않아."
       : "이번 판에서 단어를 " + round.count + "개 이었어.";
   $("gemReward").hidden = !won;
   if (won) {
@@ -16954,6 +16983,59 @@ function finish(won, blocked = false) {
   }
   $("resultTitle").focus();
 }
+
+function chainLetter() {
+  return last(round.cut || round.previous);
+}
+
+function canUseSword() {
+  return wallet.gear.sword === "equipped" && round?.state === "player" &&
+    !round.swordUsed && round.count > 0 && round.previous.length >= 2;
+}
+
+function showSwordSkill() {
+  const button = $("swordSkill");
+  button.hidden = wallet.gear.sword !== "equipped";
+  button.disabled = !canUseSword();
+  button.textContent = round?.swordUsed ? "검 사용함" : "⚔ 검 기술";
+}
+
+function cutParts(word) {
+  const middle = Math.ceil(word.length / 2);
+  return [word.slice(0,middle),word.slice(middle)];
+}
+
+$("swordSkill").addEventListener("click", () => {
+  if (!canUseSword()) return;
+  stopVoice();
+  $("word").blur();
+  $("cutWord").textContent = round.previous;
+  const halves = cutParts(round.previous);
+  document.querySelectorAll("[data-cut]").forEach(button => {
+    const part = halves[Number(button.dataset.cut)];
+    button.querySelector("strong").textContent = part;
+    button.querySelector("small").textContent = "다음 글자 " + firstLetterText(last(part));
+  });
+  $("swordCut").showModal();
+});
+$("cancelCut").addEventListener("click", () => $("swordCut").close());
+
+document.querySelectorAll("[data-cut]").forEach(button => {
+  button.addEventListener("click", () => {
+    if (!canUseSword()) return;
+    round.cut = cutParts(round.previous)[Number(button.dataset.cut)];
+    round.swordUsed = true;
+    $("swordCut").close();
+    playSound("flight", .35);
+    const letter = chainLetter();
+    if (!available(letter).length) return finish(false, true);
+    showPrompt(letter);
+    showSwordSkill();
+    status("⚔ 선택한 조각 ‘" + round.cut + "’ · 다음 글자 " + firstLetterText(letter));
+    $("word").value = "";
+    $("word").focus();
+  });
+});
 
 function showPrompt(letter) {
   const mark = document.createElement("span");
@@ -17020,7 +17102,7 @@ $("voice").addEventListener("click", () => {
       dictationHelp();
       return;
     }
-    const first = last(round.previous);
+    const first = chainLetter();
     const choices = first ? allowedStarts(first) : null;
     const best = words.find(word =>
       lexicon.has(word) && !round.used.has(word) && (!choices || choices.includes(word[0])));
@@ -17058,7 +17140,7 @@ $("turn").addEventListener("submit", event => {
   Promise.resolve(primeSound()).catch(() => {});
   stopVoice();
   const word = normalizeWord($("word").value);
-  const nextLetter = last(round.previous);
+  const nextLetter = chainLetter();
   const isEnglish = round.language === "en";
   if (!(isEnglish ? /^[a-z]{2,}$/ : /^[가-힣]{2,}$/).test(word)) {
     return rejectWord(isEnglish ? "영어 단어를 두 글자 이상 써 봐." : "한글 단어를 두 글자 이상 써 봐.");
@@ -17083,13 +17165,19 @@ $("turn").addEventListener("submit", event => {
 
   timer = setTimeout(() => {
     const answer = cpuAnswer(last(word));
-    if (!answer) return finish(true);
+    if (!answer) {
+      const defense = familiarOptions(last(word)).length ? oneShotGuard() : "";
+      return finish(true, false, defense);
+    }
     addWord(answer, "cpu");
     speakAnswer(answer);
-    if (!available(last(answer)).length) return finish(false, true);
     round.state = "player";
+    const blocked = !available(last(answer)).length;
+    const rescue = blocked && canUseSword() && cutParts(answer).some(part => available(last(part)).length);
+    if (blocked && !rescue) return finish(false, true);
     showPrompt(last(answer));
-    status("컴퓨터가 ‘" + answer + "’라고 했어. 네 차례야!");
+    status(blocked ? "⚔ 검 기술로 단어를 자르면 이어 갈 수 있어."
+      : "컴퓨터가 ‘" + answer + "’라고 했어. 네 차례야!");
     setLocks(false);
   }, 420);
 });
@@ -17111,7 +17199,7 @@ document.querySelectorAll("[data-level]").forEach(button => {
 });
 $("hint").addEventListener("click", () => {
   if (round.state !== "player") return;
-  const option = round.previous ? familiarOptions(last(round.previous))[0]
+  const option = round.previous ? familiarOptions(chainLetter())[0]
     : (round.language === "en" ? "apple" : "사과");
   status(option ? "힌트 · ‘" + option + "’를 써 볼 수 있어." : "쉬운 힌트를 찾지 못했어.");
 });
