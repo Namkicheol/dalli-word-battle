@@ -17,7 +17,7 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align
 .gem-wallet{display:grid;justify-items:center;gap:1px;min-width:47px;padding:4px 8px;background:#122b29;border:2px solid #3a7068;line-height:1.15;color:#bbfff0;font-variant-numeric:tabular-nums}
 .gem-stone{position:relative;display:block;width:24px;height:19px;clip-path:polygon(23% 0,77% 0,100% 35%,50% 100%,0 35%);background:linear-gradient(155deg,#e7fffb 0 31%,#61f5da 31% 55%,#26b9a7 55% 74%,#1c756b 74%)}
 .gem-stone::after{content:"";position:absolute;inset:0;clip-path:polygon(23% 0,50% 100%,33% 38%,77% 0);background:#d7ffff88}
-#result #gemReward{color:#b1fff0;font-weight:900}
+#result #gemReward,#result #worldUnlock{color:#b1fff0;font-weight:900}
 .gem-wallet:hover{background:#20504b;border-color:#88e5d5}
 .shop-dialog{width:min(500px,calc(100% - 24px));max-height:min(85svh,520px);overflow:auto;
   padding:16px;background:#182719;color:#eff9e7;border:3px solid #81b86c;box-shadow:0 8px #0d190f}
@@ -179,7 +179,7 @@ html.keyboard-open .shell{
       <div id="duel" class="duel" hidden>
         <canvas id="fighters" width="320" height="128" aria-hidden="true"></canvas>
         <div class="actor"><span>나</span><b id="myWord">—</b></div>
-        <div class="actor cpu"><span>블록 몬스터</span><b id="cpuWord">—</b></div>
+        <div class="actor cpu"><span id="cpuName">블록 몬스터</span><b id="cpuWord">—</b></div>
       </div>
     </div>
     <section id="menu" class="panel" aria-labelledby="menuTitle">
@@ -200,6 +200,7 @@ html.keyboard-open .shell{
         </div>
         <button id="orderBack" class="flat" type="button">난이도 다시 고르기</button>
       </div>
+      <p class="hint" id="worldProgress"></p>
       <p class="hint" id="rulesKo">앞 단어의 마지막 글자로 시작하는 두 글자 이상의 단어를 써. 두음법칙으로도 이을 수 있어. 예를 들면 요리 → 이불! 같은 단어는 한 번만 쓸 수 있고, 첫 차례엔 한방 단어를 쓸 수 없어.</p>
       <p class="hint" id="rulesEn" hidden>영어 단어의 마지막 알파벳으로 이어 봐. 예: <span lang="en">apple → elephant</span>. 두 글자 이상이어야 하고, 같은 단어는 한 번만 쓸 수 있어.</p>
       <p class="hint rotate-hint">아이패드를 가로로 돌리면 키보드를 쓰면서도 캐릭터를 볼 수 있어.</p>
@@ -339,6 +340,7 @@ WordNet was used to help with the initial POS assignment:
         <h2 id="resultTitle" tabindex="-1"></h2>
         <p id="summary"></p>
         <p id="gemReward" hidden></p>
+        <p id="worldUnlock" hidden></p>
         <button id="again" class="pixel" type="button">다시 하기</button>
       </div>
       <ol id="log" class="log" aria-label="지금까지 나온 단어"></ol>
@@ -16587,6 +16589,16 @@ const initialChanges = {
   라:"나", 래:"내", 로:"노", 뢰:"뇌", 루:"누", 르:"느"
 };
 const levels = {easy:"약", normal:"중", hard:"강"};
+const baseChallenge = {easy:0, normal:1, hard:2};
+const worlds = [
+  {wins:0,name:"초록 숲",monster:"블록 몬스터",sprite:"cpu",floor:["#6b4629","#689c40","#b3d567","#906140","#543923"]},
+  {wins:3,name:"수정 동굴",monster:"수정 박쥐",sprite:"bat",floor:["#392e5a","#705d9a","#b6a3ed","#544778","#2e244b"]},
+  {wins:6,name:"용암 화산",monster:"용암 골렘",sprite:"golem",floor:["#522a31","#a0422e","#f59446","#783537","#361d29"]}
+];
+
+function worldIndex(wins) {
+  return wins >= worlds[2].wins ? 2 : wins >= worlds[1].wins ? 1 : 0;
+}
 const computerOpeners = {
   ko:["사과","바다","나비","학교","나무"],
   en:["apple","tiger","dog","tree","garden"]
@@ -16610,21 +16622,25 @@ function readWallet() {
   try {
     const legacy = gemAmount(Number(localStorage.getItem(legacyGemKey)));
     const saved = JSON.parse(localStorage.getItem(walletKey));
-    if (!saved) return {gems:legacy, legacy, gear:{}};
+    if (!saved) return {gems:legacy, legacy, gear:{}, wins:0};
     const recorded = gemAmount(saved.legacy);
     const gear = {};
     for (const id of Object.keys(items)) {
       if (saved.gear?.[id] === "equipped" || saved.gear?.[id] === "owned") gear[id] = saved.gear[id];
     }
-    return {gems:gemAmount(saved.gems) + Math.max(0, legacy-recorded), legacy:Math.max(legacy,recorded), gear};
+    return {gems:gemAmount(saved.gems) + Math.max(0, legacy-recorded), legacy:Math.max(legacy,recorded), gear, wins:gemAmount(saved.wins)};
   } catch {
     return null;
   }
 }
 
-let wallet = readWallet() ?? {gems:0, legacy:0, gear:{}};
+let wallet = readWallet() ?? {gems:0, legacy:0, gear:{}, wins:0};
 let round;
 function showWallet() {
+  const stage = worldIndex(wallet.wins);
+  const next = worlds[stage+1];
+  $("worldProgress").textContent = worlds[stage].name + " · 누적 " + wallet.wins + "승" +
+    (next ? " · " + (next.wins-wallet.wins) + "승 더 하면 " + next.name : "");
   const formatted = wallet.gems.toLocaleString("ko-KR");
   $("gemCount").textContent = $("shopGems").textContent = formatted;
   $("gemShopButton").setAttribute("aria-label", "아이템 상점, 보석 " + formatted + "개");
@@ -16647,6 +16663,7 @@ window.addEventListener("storage", event => {
   if (event.key === walletKey || event.key === legacyGemKey || event.key === null) {
     wallet = readWallet() ?? wallet;
     showWallet();
+    if (!round) paintTerrain(worldIndex(wallet.wins));
   }
 });
 
@@ -16656,13 +16673,24 @@ function changeWallet(change) {
     change(wallet);
     try { localStorage.setItem(walletKey, JSON.stringify(wallet)); } catch {}
     showWallet();
+    if (!round) paintTerrain(worldIndex(wallet.wins));
   };
   if (navigator.locks) navigator.locks.request(legacyGemKey, update).catch(update);
   else update();
 }
 
-function addGems(amount) {
-  changeWallet(current => { current.gems += amount; });
+function recordWin(amount) {
+  const match = round;
+  changeWallet(current => {
+    const before = worldIndex(current.wins);
+    current.gems += amount;
+    current.wins += 1;
+    const after = worldIndex(current.wins);
+    if (round === match && after > before) {
+      $("worldUnlock").textContent = worlds[after].name + "이 열렸어!";
+      $("worldUnlock").hidden = false;
+    }
+  });
 }
 
 function gearInPlay(id) {
@@ -16927,8 +16955,15 @@ function cpuAnswer(letter) {
   const scored = options
     .map(word => ({word, replies:replyCount(word)}))
     .filter(option => allowTrap || option.replies > 0);
-  if (round.level === "hard") {
-    scored.sort((a, b) => a.replies - b.replies ||
+  if (round.challenge >= 2) {
+    const weight = (round.challenge-2)*180;
+    const pressure = option => option.replies + weight*(option.common || 0);
+    if (weight) {
+      for (const option of scored) {
+        option.common = familiarOptions(last(option.word)).filter(word => word !== option.word).length;
+      }
+    }
+    scored.sort((a, b) => Number(a.replies > 0) - Number(b.replies > 0) || pressure(a) - pressure(b) ||
       Number(trapEndings.has(last(b.word))) - Number(trapEndings.has(last(a.word))));
     return scored[0]?.word;
   }
@@ -16937,7 +16972,7 @@ function cpuAnswer(letter) {
   for (const option of choices) {
     option.common = familiarOptions(last(option.word)).filter(word => word !== option.word).length;
   }
-  if (round.level === "easy") choices.sort((a, b) => b.common - a.common || b.replies - a.replies);
+  if (round.challenge === 0) choices.sort((a, b) => b.common - a.common || b.replies - a.replies);
   else choices.sort((a, b) => Math.abs(a.common - 2) - Math.abs(b.common - 2) || a.replies - b.replies);
   return choices[0].word;
 }
@@ -16947,6 +16982,7 @@ function showMatch(active) {
   $("duel").hidden = !active;
   $("menu").hidden = active;
   $("match").hidden = !active;
+  paintTerrain(active ? round.world : worldIndex(wallet.wins));
   document.querySelector(".scene").classList.toggle("in-match", active);
   cancelAnimationFrame(arenaFrame);
   arenaFrame = 0;
@@ -16965,11 +17001,15 @@ function start(level, first) {
   clearTimeout(timer);
   stopVoice();
   ({words:lexicon, starts:starting, commonStarts:familiarStarting} = dictionaries[selectedLanguage]);
-  round = {language:selectedLanguage, speak:false, level, first, used:new Set(), usedStarts:new Map(), previous:"", lastSpeaker:null, state:"player", count:0, attack:null, feedback:null, winner:null, cut:"", swordUsed:false, gear:{}};
+  wallet = readWallet() ?? wallet;
+  const world = worldIndex(wallet.wins);
+  round = {language:selectedLanguage, speak:false, level, first, world, challenge:baseChallenge[level]+world, used:new Set(), usedStarts:new Map(), previous:"", lastSpeaker:null, state:"player", count:0, attack:null, feedback:null, winner:null, cut:"", swordUsed:false, gear:{}};
   reserveGear(round);
   composing = false;
   showMatch(true);
   $("mode").textContent = (round.language === "en" ? "English · " : "난이도 ") + levels[level];
+  $("cpuName").textContent = worlds[world].monster;
+  $("worldUnlock").hidden = true;
   $("play").hidden = $("tools").hidden = false;
   $("result").hidden = true;
   $("myWord").textContent = $("cpuWord").textContent = "—";
@@ -17049,7 +17089,7 @@ function finish(won, blocked = false, defense = "") {
   if (won) {
     const amount = gemRewards[round.level];
     $("gemReward").textContent = "보석 +" + amount + "개";
-    addGems(amount);
+    recordWin(amount);
   }
   $("resultTitle").focus();
 }
@@ -17309,29 +17349,74 @@ function block(x,y,w,h,color) {
   sky.fillStyle = color;
   sky.fillRect(x,y,w,h);
 }
-block(0,0,320,112,"#92caff");
-block(19,17,27,6,"#e9f7ff"); block(25,13,12,4,"#e9f7ff");
-block(224,24,38,6,"#e9f7ff"); block(234,19,19,5,"#e9f7ff");
-block(279,10,17,17,"#ffe6a1");
-for (let x = 0; x < 320; x += 8) {
-  const back = 67 - Math.round(4 * Math.sin(x / 31) + 2 * Math.cos(x / 13)) * 3;
-  const front = 91 - Math.round(2 * Math.sin(x / 31 + 2)) * 3;
-  block(x,back,8,112-back,"#6aab7d");
-  block(x,back,8,2,"#a8db8c");
-  block(x,front,8,112-front,"#895331");
-  block(x,front,8,4,"#6b9c3d");
-  block(x,front,8,2,"#a3cc57");
-  block(x+((x*17)%5),front+7+(x%11),2,2,"#ac724a");
-  block(x+4,front+10+(x%8),2,2,"#75452d");
+function paintTerrain(stage) {
+  if (stage === 0) {
+    block(0,0,320,112,"#92caff");
+    block(19,17,27,6,"#e9f7ff"); block(25,13,12,4,"#e9f7ff");
+    block(224,24,38,6,"#e9f7ff"); block(234,19,19,5,"#e9f7ff");
+    block(279,10,17,17,"#ffe6a1");
+    for (let x = 0; x < 320; x += 8) {
+      const back = 67 - Math.round(4 * Math.sin(x / 31) + 2 * Math.cos(x / 13)) * 3;
+      const front = 91 - Math.round(2 * Math.sin(x / 31 + 2)) * 3;
+      block(x,back,8,112-back,"#6aab7d");
+      block(x,back,8,2,"#a8db8c");
+      block(x,front,8,112-front,"#895331");
+      block(x,front,8,4,"#6b9c3d");
+      block(x,front,8,2,"#a3cc57");
+      block(x+((x*17)%5),front+7+(x%11),2,2,"#ac724a");
+      block(x+4,front+10+(x%8),2,2,"#75452d");
+    }
+    for (const [x,y] of [[40,87],[64,92],[261,88],[285,84]]) {
+      block(x,y-19,5,19,"#71462e");
+      block(x+3,y-17,2,15,"#513626");
+      block(x-9,y-25,23,13,"#477f3c");
+      block(x-5,y-30,14,11,"#5e9948");
+      block(x-7,y-24,15,4,"#82ad4c");
+      block(x+6,y-17,8,5,"#3b6936");
+    }
+    return;
+  }
+  if (stage === 1) {
+    block(0,0,320,112,"#2d294c");
+    block(0,0,320,21,"#211f37");
+    for (let x=0; x<320; x+=16) {
+      const down = 14 + (x * 23) % 35;
+      const up = 73 + (x * 13) % 23;
+      block(x,0,16,down,"#383151");
+      block(x+4,down,7,10,"#383151");
+      block(x,up,16,112-up,"#49406f");
+      block(x,up,16,3,"#6c598d");
+    }
+    for (const [x,y,size] of [[23,76,12],[64,86,8],[239,83,16],[277,69,10]]) {
+      block(x+3,y-size-7,5,6,"#94f5f1");
+      block(x,y-size,11,size,"#497fb9");
+      block(x+3,y-size,4,size,"#70dedf");
+      block(x+7,y-size+3,4,size-3,"#50518c");
+      block(x-7,y-6,7,6,"#6b96cd");
+    }
+    return;
+  }
+  block(0,0,320,112,"#61334f");
+  block(0,0,320,24,"#44283f");
+  block(0,38,320,10,"#80505b");
+  block(257,13,24,20,"#f6a45d");
+  for (let x=0; x<320; x+=8) {
+    const peak = 25 + Math.round(Math.abs(x-148) / 15) * 7;
+    block(x,peak,8,112-peak,"#4d2a39");
+    block(x,peak,8,4,"#6e3a43");
+    const ledge = 89 + (x*7)%13;
+    block(x,ledge,8,112-ledge,"#cc5b38");
+    block(x+3,ledge,5,2,"#ffbb5f");
+  }
+  block(139,24,19,4,"#ffc16d");
+  block(144,28,10,22,"#f47a3e");
+  block(153,47,14,8,"#ea6645");
+  block(163,54,8,19,"#ff9750");
+  for (const [x,y] of [[29,64],[41,57],[108,42],[190,28],[227,67],[292,58]]) {
+    block(x,y,3,3,"#f6a964");
+  }
 }
-for (const [x,y] of [[40,87],[64,92],[261,88],[285,84]]) {
-  block(x,y-19,5,19,"#71462e");
-  block(x+3,y-17,2,15,"#513626");
-  block(x-9,y-25,23,13,"#477f3c");
-  block(x-5,y-30,14,11,"#5e9948");
-  block(x-7,y-24,15,4,"#82ad4c");
-  block(x+6,y-17,8,5,"#3b6936");
-}
+paintTerrain(worldIndex(wallet.wins));
 
 const arena = $("fighters");
 const pixel = arena.getContext("2d");
@@ -17360,6 +17445,29 @@ const sprites = {
       "....ABBBBKKBAA.....","...AFCCDDCCKFFAA...","..AFCCCEEFCCKFEEA..","..ABCCEFGFFCKFEEA..",
       "..ABCCKKKKCCKBAA...","...ABKKKKKKKBA.....","....ABBABBBAA......","...ABBA.ABBA.......",
       "...AAAA.AAAA......."
+    ]
+  },
+  bat:{
+    light:"#95f5f0",
+    colors:{A:"#272744",B:"#4f387c",C:"#8c64bc",D:"#b69deb",E:"#337da9",F:"#72cbda",G:"#d8ffff",H:"#2d394f"},
+    rows:[
+      "AA................AA","ABA..............ABA","ABBA....A..A....ABBA","ACBBA..ADAADA..ABBCA",
+      "ACCBA.ADDDDDA.ABCCA","ACCCBADFFFFDABCCCA","ACDDCAAFFFFAACDDCA","ABCCCAGFFGFAACCCBA",
+      ".ABBCAGFFGFAACBBA.",".ABBBAFFFFFFABBBA.","..AAADFFHFHDDAAA..",".....ADFEEFDA.....",
+      "......ADEEDA......","......ADDDAA......",".....AAADAADA.....",".....AAAA.AAAA...."
+    ]
+  },
+  golem:{
+    light:"#ffae61",
+    colors:{A:"#402133",B:"#783943",C:"#a54b42",D:"#e2673e",E:"#ff9c48",F:"#ffdf8c",G:"#632e36",H:"#351f30"},
+    rows:[
+      "..AA............AA..","..ADAA........AADA..","..AEDAAAAAAAADEAA..",
+      "...ADDDEEEEEDDDA....","...ADDFEEEFEEDDA....","...ADDDAAADDDCA....",
+      "...ADCFEDEFCDA.....","....ACCCEFCCCA.....","...AACCCDDCCAAA....",
+      "..ACCDDEEEDCCCA...","..ACDCDEEFDECCCA...",".ACCCDDFFDDCCCCA..",
+      ".ABCCCDDEEDCCBAA..",".ABCCCCCDCCCCBA..","..ABCCCEDCCBA....",
+      "...ABCCDDCBA.....","...ABBCDDCAA.....","...ABBA.ABBA....",
+      "..ABBA...ABBA....","..AAAA...AAAA...."
     ]
   }
 };
@@ -17426,8 +17534,9 @@ function cube(x, y, width, height, face, side, top) {
 }
 
 function fighter(x, foot, facing, sprite, action, happy = false) {
-  fill(x-20, 96, 40, 5, "#314626");
-  fill(x-16, 95, 32, 7, "#46582d");
+  const floor = worlds[round.world].floor;
+  fill(x-20, 96, 40, 5, floor[4]);
+  fill(x-16, 95, 32, 7, floor[1]);
   pixel.save();
   pixel.translate(Math.round(x), Math.round(foot));
   pixel.scale(facing, 1);
@@ -17503,12 +17612,15 @@ function drawArena(now) {
 
   const left = Math.round(width * .25);
   const right = Math.round(width * .75);
-  fill(0,96,width,32,"#6b4629");
-  fill(0,94,width,5,"#689c40");
-  fill(0,93,width,2,"#b3d567");
+  const world = worlds[round.world];
+  const monster = sprites[world.sprite];
+  const floor = world.floor;
+  fill(0,96,width,32,floor[0]);
+  fill(0,94,width,5,floor[1]);
+  fill(0,93,width,2,floor[2]);
   for (let x = 0; x < width; x += 12) {
-    fill(x+2,100+x%7,6,3,"#906140");
-    fill(x+8,108-x%5,4,2,"#543923");
+    fill(x+2,100+x%7,6,3,floor[3]);
+    fill(x+8,108-x%5,4,2,floor[4]);
   }
 
   const motion = !reducedMotion.matches;
@@ -17529,7 +17641,7 @@ function drawArena(now) {
   fighter(left + (fromLeft ? 0 : -hit),94 + lift("player"),1,sprites.player,sending && fromLeft,happy);
   const wrongAge = round.feedback?.kind === "wrong" ? now - round.feedback.time : Infinity;
   const tremble = motion && wrongAge < 145 ? Math.round(Math.sin(wrongAge / 7) * 2) : 0;
-  fighter(right + (fromLeft ? hit : 0) + tremble,94 + lift("cpu"),-1,sprites.cpu,sending && !fromLeft);
+  fighter(right + (fromLeft ? hit : 0) + tremble,94 + lift("cpu"),-1,monster,sending && !fromLeft);
   drawWordFeedback(left, now, motion);
 
   if (activeAttack && age <= 232) {
@@ -17538,7 +17650,7 @@ function drawArena(now) {
     const end = fromLeft ? right-14 : left+14;
     const x = start + (end-start)*progress;
     const y = 57 - 23*Math.sin(Math.PI*progress);
-    cube(Math.round(x)-8,Math.round(y)-8,16,16,sprites[attack.who].light,"#7e9348","#fff8bf");
+    cube(Math.round(x)-8,Math.round(y)-8,16,16,(fromLeft ? sprites.player.light : monster.light),"#7e9348","#fff8bf");
     pixel.fillStyle = "#2b3a25";
     pixel.font = "bold 11px system-ui";
     pixel.textAlign = "center";
@@ -17549,7 +17661,7 @@ function drawArena(now) {
     const travel = (age-218)/8;
     for (let i=0; i<8; i++) {
       const angle = i*Math.PI/4;
-      fill(x+Math.cos(angle)*travel,56+Math.sin(angle)*travel,3,3,sprites[attack.who].light);
+      fill(x+Math.cos(angle)*travel,56+Math.sin(angle)*travel,3,3,(fromLeft ? sprites.player.light : monster.light));
     }
   }
   if (finished) {
