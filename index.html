@@ -10816,7 +10816,7 @@ WordNet was used to help with the initial POS assignment:
 즉자 즉자태 즉저 즉전 즉전되다 즉전하다 즉제 즉제곡 즉제되다 즉제하다 즉조 즉조당 즉조하다 즉좌 즉즉 즉즉거리다 즉즉대다 즉즉하다 즉지 즉차 즉차하다 즉참 즉참되다 즉참하다 즉처
 즉처하다 즉청 즉청하다 즉초 즉초하다 즉출급 즉출급되다 즉출급하다 즉치다 즉통 즉하다 즉행 즉행하다 즉향 즉향하다 즉효 즉효성 즉후 즉흥 즉흥가 즉흥곡 즉흥극 즉흥무 즉흥성 즉흥시
 즉흥시인 즉흥적 즉흥주의 즉흥파 즌솔 즐거움 즐거워하다 즐거이 즐겁다 즐겁하다 즐겨찾기 즐기다 즐라토우스트 즐러가다 즐러먹다 즐린 즐막 즐목 즐목하다 즐번 즐번하다 즐비 즐비하다 즐상근 즐욕
-즐우 즐책 즐치 즐치상 즐타 즐판 즐퍽거리다 즐펀하다 즐풍 즐풍목우 즐풍목우하다 즘검다리 즙내기 즙록 즙목 즙물 즙석 즙액 즙유 즙장 즙재 즙즐하다 즙채 즙철 즙청
+즐우 즐책 즐치 즐치상 즐타 즐판 즐퍽거리다 즐펀하다 즐풍 즐풍목우 즐풍목우하다 즙내기 즙록 즙목 즙물 즙석 즙액 즙유 즙장 즙재 즙즐하다 즙채 즙철 즙청
 즙청하다 즙포 즙화향적 증가 증가되다 증가량 증가무포 증가분 증가세 증가수열 증가액 증가율 증가하다 증가함수 증간 증간되다 증간하다 증간호 증감 증감기 증감되다 증감량 증감률 증감법 증감분
 증감분수 증감액 증감제 증감하다 증강 증강되다 증강제 증강하다 증개 증개되다 증개축 증개하다 증거 증거금 증거금률 증거력 증거물 증거법 증거용 증거인 증거자 증거적 증거주의 증거품 증건열
 증검다리 증검증검 증겁 증것거리 증격지설 증견 증견하다 증결 증결되다 증결하다 증경이 증경자자위좌 증고 증공 증과 증관 증관하다 증광 증광과 증광시 증광제 증교 증교하다 증구 증구하다
@@ -16392,7 +16392,7 @@ zoology zoom zoomed zooming zooms zoophyte zoophytes zoophytic zooplankton zoos 
 </script>
 <script>
 const koreanFamiliar = new Set(`
-사과 과자 과일 과학 과녁 과수원 자전거 자두 자석 자물쇠 자라 자원 자유 자수 자장가 일기 일기장 일요일 일기예보
+사과 징검다리 과자 과일 과학 과녁 과수원 자전거 자두 자석 자물쇠 자라 자원 자유 자수 자장가 일기 일기장 일요일 일기예보
 거미 거울 거리 거북이 거북선 거위 미소 미로 미역 미술 미술관 미나리 소나무 소방차 소풍 소금 소리 소원 소라 소나기
 무지개 무당벌레 무화과 무용 무릎 무대 무게 개나리 개구리 개미 개미집 개발 개울 개울가 개구쟁이
 나비 나무 나팔 나무늘보 나뭇잎 나사 나침반 나무젓가락 리본 리듬 리코더 리어카 리모컨 리모콘
@@ -16489,14 +16489,14 @@ function dictionaryIndex(id, familiar) {
       commonStarts.get(first).push(word);
     }
   }
-  return {words, starts, familiar, commonStarts};
+  return {words, starts, commonStarts};
 }
 const dictionaries = {
   ko:dictionaryIndex("standard-words", koreanFamiliar),
   en:dictionaryIndex("english-words", englishFamiliar)
 };
 let selectedLanguage = "ko";
-let {words:lexicon, starts:starting, familiar:familiarWords, commonStarts:familiarStarting} = dictionaries.ko;
+let {words:lexicon, starts:starting, commonStarts:familiarStarting} = dictionaries.ko;
 const last = word => word.at(-1);
 const initialChanges = {
   녀:"여", 뇨:"요", 뉴:"유", 니:"이",
@@ -16685,29 +16685,25 @@ function replyCount(word, previous = "") {
   return remaining - current - earlier;
 }
 
-function cpuOptions(letter) {
-  const candidates = available(letter);
-  return round.language === "en" ? candidates.filter(word => familiarWords.has(word)) : candidates;
+function familiarOptions(letter) {
+  return allowedStarts(letter).flatMap(start => familiarStarting.get(start) || [])
+    .filter(word => !round.used.has(word));
 }
 
 function cpuAnswer(letter) {
-  const options = cpuOptions(letter);
+  const options = familiarOptions(letter);
   const scored = options
     .map(word => ({word, replies:replyCount(word)}))
     .filter(option => round.count > 1 || option.replies > 0);
   if (round.level === "hard") {
     scored.sort((a, b) => a.replies - b.replies ||
-      Number(trapEndings.has(last(b.word))) - Number(trapEndings.has(last(a.word))) ||
-      Number(familiarWords.has(b.word)) - Number(familiarWords.has(a.word)));
+      Number(trapEndings.has(last(b.word))) - Number(trapEndings.has(last(a.word))));
     return scored[0]?.word;
   }
-  const friendly = scored.filter(option => option.replies > 0);
-  const familiar = friendly.filter(option => familiarWords.has(option.word));
-  const choices = familiar.length ? familiar : friendly;
+  const choices = scored.filter(option => option.replies > 0);
   if (!choices.length) return scored[0]?.word;
   for (const option of choices) {
-    const words = allowedStarts(last(option.word)).flatMap(letter => familiarStarting.get(letter) || []);
-    option.common = words.filter(word => word !== option.word && !round.used.has(word)).length;
+    option.common = familiarOptions(last(option.word)).filter(word => word !== option.word).length;
   }
   if (round.level === "easy") choices.sort((a, b) => b.common - a.common || b.replies - a.replies);
   else choices.sort((a, b) => Math.abs(a.common - 2) - Math.abs(b.common - 2) || a.replies - b.replies);
@@ -16728,7 +16724,7 @@ function showMatch(active) {
 function start(level) {
   clearTimeout(timer);
   stopVoice();
-  ({words:lexicon, starts:starting, familiar:familiarWords, commonStarts:familiarStarting} = dictionaries[selectedLanguage]);
+  ({words:lexicon, starts:starting, commonStarts:familiarStarting} = dictionaries[selectedLanguage]);
   round = {language:selectedLanguage, speak:false, level, used:new Set(), usedStarts:new Map(), previous:"", state:"player", count:0, attack:null, feedback:null, winner:null};
   composing = false;
   showMatch(true);
@@ -16912,7 +16908,7 @@ $("turn").addEventListener("submit", event => {
   if (!lexicon.has(word)) return rejectWord(isEnglish
     ? "영어 단어 목록에서 찾을 수 없어. 다른 단어를 써 봐."
     : "표준국어대사전 일반어 표제어에서 찾을 수 없어. 다른 단어를 써 봐.");
-  if (round.count === 0 && !cpuOptions(last(word)).some(answer => answer !== word && replyCount(answer, word))) {
+  if (round.count === 0 && !familiarOptions(last(word)).some(answer => answer !== word && replyCount(answer, word))) {
     return rejectWord("첫 차례에는 서로 이어 갈 수 있는 단어를 써 줘.");
   }
   wordFeedback("right");
@@ -16953,9 +16949,9 @@ document.querySelectorAll("[data-level]").forEach(button => {
 });
 $("hint").addEventListener("click", () => {
   if (round.state !== "player") return;
-  const options = round.previous ? available(last(round.previous)) : [round.language === "en" ? "apple" : "사과"];
-  const option = options.find(word => familiarWords.has(word)) || options[0];
-  status(option ? "힌트 · ‘" + option + "’를 써 볼 수 있어." : "이어 갈 단어가 남아 있지 않아.");
+  const option = round.previous ? familiarOptions(last(round.previous))[0]
+    : (round.language === "en" ? "apple" : "사과");
+  status(option ? "힌트 · ‘" + option + "’를 써 볼 수 있어." : "쉬운 힌트를 찾지 못했어.");
 });
 $("giveUp").addEventListener("click", () => finish(false));
 $("again").addEventListener("click", () => {
