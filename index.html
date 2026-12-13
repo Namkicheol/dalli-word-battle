@@ -13,8 +13,12 @@ button,input{font:inherit}
 button{cursor:pointer}
 button:focus-visible,input:focus-visible{outline:3px solid #ffdf84;outline-offset:3px}
 .wrap{max-width:960px;margin:auto;padding:24px 20px 40px}
-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;font-weight:900}
-#sound{min-height:44px;padding:5px 10px}
+header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;margin-bottom:12px;font-weight:900}
+.gem-wallet{display:grid;justify-items:center;gap:1px;min-width:47px;padding:4px 8px;background:#122b29;border:2px solid #3a7068;line-height:1.15;color:#bbfff0;font-variant-numeric:tabular-nums}
+.gem-stone{position:relative;display:block;width:24px;height:19px;clip-path:polygon(23% 0,77% 0,100% 35%,50% 100%,0 35%);background:linear-gradient(155deg,#e7fffb 0 31%,#61f5da 31% 55%,#26b9a7 55% 74%,#1c756b 74%)}
+.gem-stone::after{content:"";position:absolute;inset:0;clip-path:polygon(23% 0,50% 100%,33% 38%,77% 0);background:#d7ffff88}
+#result #gemReward{color:#b1fff0;font-weight:900}
+#sound{justify-self:end;min-height:44px;padding:5px 10px}
 .brand{display:flex;align-items:center;gap:10px}
 .block{width:19px;height:19px;background:#854d2e;box-shadow:inset 0 6px #83d959,inset -4px -4px #5b392b;border:2px solid #10170f}
 .shell{border:3px solid #415240;box-shadow:0 8px 0 #080d08;background:var(--earth)}
@@ -105,6 +109,10 @@ html.keyboard-open .shell{
   width:var(--visible-width);height:var(--visible-height);display:grid;
   grid-template-columns:minmax(0,1fr) minmax(0,1fr);overflow:hidden;box-shadow:none
 }
+.keyboard-open .gem-wallet{
+  position:fixed;z-index:3;top:calc(var(--visible-top) + 7px);
+  left:calc(var(--visible-left) + var(--visible-width) * .25);transform:translateX(-50%)
+}
 .keyboard-open .scene.in-match{min-height:0}
 .keyboard-open #match{
   min-width:0;min-height:0;padding:7px 10px;overflow-y:auto;overscroll-behavior:contain;
@@ -120,6 +128,7 @@ html.keyboard-open .shell{
 .keyboard-open .actor span{font-size:.68rem}
 @media(max-width:520px){
   html.keyboard-open .shell{grid-template-columns:minmax(0,44%) minmax(0,56%)}
+  .keyboard-open .gem-wallet{left:calc(var(--visible-left) + var(--visible-width) * .22)}
   .keyboard-open #match{padding-inline:7px}
   .keyboard-open #submit{padding-inline:9px}
   .keyboard-open .actor span,.keyboard-open .actor b{display:block;margin:0}
@@ -130,6 +139,10 @@ html.keyboard-open .shell{
 <div class="wrap">
   <header>
     <span class="brand"><span class="block" aria-hidden="true"></span>끝말잇기 배틀</span>
+    <div class="gem-wallet" role="status" aria-label="보석 개수">
+      <span class="gem-stone" aria-hidden="true"></span>
+      <span id="gemCount">0</span>
+    </div>
     <button id="sound" class="flat" type="button" aria-pressed="true">소리 켜짐</button>
   </header>
   <main class="shell">
@@ -293,6 +306,7 @@ WordNet was used to help with the initial POS assignment:
       <div id="result" hidden>
         <h2 id="resultTitle" tabindex="-1"></h2>
         <p id="summary"></p>
+        <p id="gemReward" hidden></p>
         <button id="again" class="pixel" type="button">다시 하기</button>
       </div>
       <ol id="log" class="log" aria-label="지금까지 나온 단어"></ol>
@@ -16505,6 +16519,40 @@ const initialChanges = {
 };
 const levels = {easy:"약", normal:"중", hard:"강"};
 const $ = id => document.getElementById(id);
+const gemRewards = {easy:2, normal:4, hard:13};
+const gemKey = "dalli-word-battle:gems:v1";
+
+function storedGems() {
+  try {
+    const total = Number(localStorage.getItem(gemKey));
+    return Number.isSafeInteger(total) && total >= 0 ? total : 0;
+  } catch {
+    return 0;
+  }
+}
+
+let gems = storedGems();
+function showGems() {
+  $("gemCount").textContent = gems.toLocaleString("ko-KR");
+}
+showGems();
+
+window.addEventListener("storage", event => {
+  if (event.key === gemKey || event.key === null) {
+    gems = storedGems();
+    showGems();
+  }
+});
+
+function addGems(amount) {
+  const add = () => {
+    gems = Math.max(gems, storedGems()) + amount;
+    try { localStorage.setItem(gemKey, String(gems)); } catch {}
+    showGems();
+  };
+  if (navigator.locks) navigator.locks.request(gemKey, add).catch(add);
+  else add();
+}
 const viewport = window.visualViewport;
 if (viewport) {
   const root = document.documentElement;
@@ -16768,6 +16816,7 @@ function addWord(word, who) {
 }
 
 function finish(won, blocked = false) {
+  if (round.state === "finished") return;
   clearTimeout(timer);
   stopVoice();
   round.state = "finished";
@@ -16790,6 +16839,12 @@ function finish(won, blocked = false) {
     : blocked
       ? "첫 글자가 " + firstLetterText(last(round.previous)) + "인 단어가 남아 있지 않아."
       : "이번 판에서 단어를 " + round.count + "개 이었어.";
+  $("gemReward").hidden = !won;
+  if (won) {
+    const amount = gemRewards[round.level];
+    $("gemReward").textContent = "보석 +" + amount + "개";
+    addGems(amount);
+  }
   $("resultTitle").focus();
 }
 
