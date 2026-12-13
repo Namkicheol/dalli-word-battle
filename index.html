@@ -340,6 +340,7 @@ WordNet was used to help with the initial POS assignment:
       <button id="closeShop" class="flat" type="button">닫기</button>
     </div>
     <p class="shop-balance">보석 <span id="shopGems">0</span>개</p>
+    <p class="source">장착한 아이템은 한 판 동안 쓸 수 있어.</p>
     <ul class="shop-items">
       <li class="shop-item">
         <canvas data-gear-icon="sword" width="16" height="16" aria-hidden="true"></canvas>
@@ -16614,13 +16615,14 @@ function showWallet() {
   $("gemShopButton").setAttribute("aria-label", "아이템 상점, 보석 " + formatted + "개");
   for (const [id,item] of Object.entries(items)) {
     const state = wallet.gear[id];
+    const inUse = gearInPlay(id);
     const button = $(id+"Action");
-    const label = state === "equipped" ? "해제" : state === "owned" ? "장착" : "구매";
+    const label = inUse ? "사용 중" : state === "equipped" ? "해제" : state === "owned" ? "장착" : "구매";
     button.textContent = label;
-    button.disabled = !state && wallet.gems < item.price;
-    button.dataset.action = state === "equipped" ? "unequip" : state === "owned" ? "equip" : "buy";
-    button.setAttribute("aria-label", item.name + " " + label + (!state ? ", 보석 " + item.price + "개" : ""));
-    $(id+"State").textContent = state === "equipped" ? "장착 중" : state === "owned" ? "보유 중" : "보석 " + item.price + "개";
+    button.disabled = inUse || (!state && wallet.gems < item.price);
+    button.dataset.action = inUse ? "" : state === "equipped" ? "unequip" : state === "owned" ? "equip" : "buy";
+    button.setAttribute("aria-label", item.name + " " + label + (button.dataset.action === "buy" ? ", 보석 " + item.price + "개" : ""));
+    $(id+"State").textContent = inUse ? "이번 판 장착 중" : state === "equipped" ? "다음 판 장착" : state === "owned" ? "보유 중" : "보석 " + item.price + "개";
   }
   showSwordSkill();
 }
@@ -16648,6 +16650,30 @@ function addGems(amount) {
   changeWallet(current => { current.gems += amount; });
 }
 
+function gearInPlay(id) {
+  return Boolean(round?.gear[id]);
+}
+
+function equipItem(current, id) {
+  if (round && round.state !== "finished") {
+    round.gear[id] = true;
+    delete current.gear[id];
+  } else {
+    current.gear[id] = "equipped";
+  }
+}
+
+// Reserve the equipped items for this match before another tab can reuse them.
+function reserveGear(match) {
+  changeWallet(current => {
+    for (const id of Object.keys(items)) {
+      if (current.gear[id] !== "equipped") continue;
+      delete current.gear[id];
+      if (round === match && match.state !== "finished") match.gear[id] = true;
+    }
+  });
+}
+
 $("gemShopButton").addEventListener("click", () => {
   $("word").blur();
   stopVoice();
@@ -16662,13 +16688,14 @@ document.querySelectorAll("[data-item]").forEach(button => {
     const {item:id,action} = button.dataset;
     const item = items[id];
     changeWallet(current => {
+      if (gearInPlay(id)) return;
       const state = current.gear[id];
       if (action === "buy" && !state && current.gems >= item.price) {
         current.gems -= item.price;
-        current.gear[id] = "equipped";
+        equipItem(current, id);
         $("shopStatus").textContent = item.name + " 아이템을 사서 장착했어.";
       } else if (action === "equip" && state === "owned") {
-        current.gear[id] = "equipped";
+        equipItem(current, id);
         $("shopStatus").textContent = item.name + " 아이템을 장착했어.";
       } else if (action === "unequip" && state === "equipped") {
         current.gear[id] = "owned";
@@ -16865,8 +16892,8 @@ function familiarOptions(letter) {
 }
 
 function oneShotGuard() {
-  if (wallet.gear.shield === "equipped") return "방패";
-  if (wallet.gear.armor === "equipped") return "갑옷";
+  if (gearInPlay("shield")) return "방패";
+  if (gearInPlay("armor")) return "갑옷";
   return "";
 }
 
@@ -16906,7 +16933,8 @@ function start(level) {
   clearTimeout(timer);
   stopVoice();
   ({words:lexicon, starts:starting, commonStarts:familiarStarting} = dictionaries[selectedLanguage]);
-  round = {language:selectedLanguage, speak:false, level, used:new Set(), usedStarts:new Map(), previous:"", state:"player", count:0, attack:null, feedback:null, winner:null, cut:"", swordUsed:false};
+  round = {language:selectedLanguage, speak:false, level, used:new Set(), usedStarts:new Map(), previous:"", state:"player", count:0, attack:null, feedback:null, winner:null, cut:"", swordUsed:false, gear:{}};
+  reserveGear(round);
   composing = false;
   showMatch(true);
   $("mode").textContent = (round.language === "en" ? "English · " : "난이도 ") + levels[level];
@@ -16955,6 +16983,8 @@ function finish(won, blocked = false, defense = "") {
   clearTimeout(timer);
   stopVoice();
   round.state = "finished";
+  round.gear = {};
+  showWallet();
   round.winner = won ? "player" : "cpu";
   round.finishTime = performance.now();
   syncMusic();
@@ -16989,13 +17019,13 @@ function chainLetter() {
 }
 
 function canUseSword() {
-  return wallet.gear.sword === "equipped" && round?.state === "player" &&
+  return gearInPlay("sword") && round?.state === "player" &&
     !round.swordUsed && round.count > 0 && round.previous.length >= 2;
 }
 
 function showSwordSkill() {
   const button = $("swordSkill");
-  button.hidden = wallet.gear.sword !== "equipped";
+  button.hidden = !gearInPlay("sword");
   button.disabled = !canUseSword();
   button.textContent = round?.swordUsed ? "검 사용함" : "⚔ 검 기술";
 }
@@ -17362,7 +17392,7 @@ function fighter(x, foot, facing, sprite, action, happy = false) {
   }
   if (sprite === sprites.player) {
     for (const id of ["armor","shield","sword"]) {
-      if (wallet.gear[id] !== "equipped") continue;
+      if (!gearInPlay(id)) continue;
       const [x,y] = gearArt[id].position;
       drawGear(pixel,id,x*size,y*size,size);
     }
