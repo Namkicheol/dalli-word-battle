@@ -204,7 +204,7 @@ html.keyboard-open .shell{
       <p class="hint" id="rulesKo">앞 단어의 마지막 글자로 시작하는 두 글자 이상의 단어를 써. 두음법칙으로도 이을 수 있어. 예를 들면 요리 → 이불! 같은 단어는 한 번만 쓸 수 있고, 첫 차례엔 한방 단어를 쓸 수 없어.</p>
       <p class="hint" id="rulesEn" hidden>영어 단어의 마지막 알파벳으로 이어 봐. 예: <span lang="en">apple → elephant</span>. 두 글자 이상이어야 하고, 같은 단어는 한 번만 쓸 수 있어.</p>
       <p class="hint rotate-hint">아이패드를 가로로 돌리면 키보드를 쓰면서도 캐릭터를 볼 수 있어.</p>
-      <p class="source">단어 출처 <a href="https://kdict.korean.go.kr/standard/main/main.do" target="_blank" rel="noopener">국립국어원 표준국어대사전</a>의 일반어 표제어 · <a href="https://github.com/minsuho/-DB/tree/c9922df7fa136037e7c1073ca9a412f2b7f200e8" target="_blank" rel="noopener">데이터 사본</a>에서 한글 두 글자 이상을 추출 · <a href="https://creativecommons.org/licenses/by-sa/2.0/kr/" target="_blank" rel="noopener">CC BY-SA 2.0 KR</a></p>
+      <p class="source">단어 출처 <a href="https://kdict.korean.go.kr/standard/main/main.do" target="_blank" rel="noopener">국립국어원 표준국어대사전</a>의 일반어 표제어 · <a href="https://github.com/minsuho/-DB/tree/c9922df7fa136037e7c1073ca9a412f2b7f200e8" target="_blank" rel="noopener">데이터 사본</a>에서 한글 두 글자 이상을 추출 · <a href="https://creativecommons.org/licenses/by-sa/2.0/kr/" target="_blank" rel="noopener">CC BY-SA 2.0 KR</a> · 게임 추가 단어 포함</p>
       <details class="source" id="sourceEn" hidden>
         <summary>영어 단어 출처 · English Speller Database</summary>
         <p><a href="https://github.com/en-wl/wordlist-diff/tree/rel-2026.02.25" target="_blank" rel="noopener">ESDB / SCOWL 2026.02.25</a>의 소문자 두 글자 이상을 사용.</p>
@@ -16476,6 +16476,11 @@ zircon zirconium zircons zit zither zithers ziti zits zloty zlotys zodiac zodiac
 zoology zoom zoomed zooming zooms zoophyte zoophytes zoophytic zooplankton zoos zorch zoster zounds zucchini zucchinis zwieback zydeco zygote zygotes zygotic zymurgy
 </script>
 <script>
+const koreanGameWords = [
+  "돈육","돈가스","돈지갑","돈다발","돈주머니",
+  "즙짜개","즙짜기",
+  "빵집","빵가루","빵칼","빵틀","빵봉지"
+];
 const koreanFamiliar = new Set(`
 사과 징검다리 과자 과일 과학 과녁 과수원 자전거 자두 자석 자물쇠 자라 자원 자유 자수 자장가 일기 일기장 일요일 일기예보
 거미 거울 거리 거북이 거북선 거위 미소 미로 미역 미술 미술관 미나리 소나무 소방차 소풍 소금 소리 소원 소라 소나기
@@ -16561,15 +16566,16 @@ yellow yard year yarn yacht yak yogurt yawn
 zebra zoo zipper zigzag zone zero zoom
 `.trim().split(/\s+/));
 
-function dictionaryIndex(id, familiar) {
-  const words = new Set(document.getElementById(id).textContent.trim().split(/\s+/));
+function dictionaryIndex(id, familiar, extra = []) {
+  const gameWords = new Set(extra);
+  const words = new Set([...gameWords, ...document.getElementById(id).textContent.trim().split(/\s+/)]);
   const starts = new Map();
   const commonStarts = new Map();
   for (const word of words) {
     const first = word[0];
     if (!starts.has(first)) starts.set(first, []);
     starts.get(first).push(word);
-    if (familiar.has(word)) {
+    if (familiar.has(word) || gameWords.has(word)) {
       if (!commonStarts.has(first)) commonStarts.set(first, []);
       commonStarts.get(first).push(word);
     }
@@ -16577,7 +16583,7 @@ function dictionaryIndex(id, familiar) {
   return {words, starts, commonStarts};
 }
 const dictionaries = {
-  ko:dictionaryIndex("standard-words", koreanFamiliar),
+  ko:dictionaryIndex("standard-words", koreanFamiliar, koreanGameWords),
   en:dictionaryIndex("english-words", englishFamiliar)
 };
 let selectedLanguage = "ko";
@@ -17261,7 +17267,7 @@ $("turn").addEventListener("submit", event => {
   if (round.used.has(word)) return rejectWord("이미 나온 단어야. 다른 단어를 써 봐.");
   if (!lexicon.has(word)) return rejectWord(isEnglish
     ? "영어 단어 목록에서 찾을 수 없어. 다른 단어를 써 봐."
-    : "표준국어대사전 일반어 표제어에서 찾을 수 없어. 다른 단어를 써 봐.");
+    : "국어사전과 게임에 추가한 단어 목록에서 찾을 수 없어. 다른 단어를 써 봐.");
   if (round.count === 0 && !canOpenWith(word)) {
     return rejectWord("첫 차례에는 서로 이어 갈 수 있는 단어를 써 줘.");
   }
@@ -17323,7 +17329,7 @@ $("hint").addEventListener("click", () => {
   const option = round.previous
     ? familiarOptions(chainLetter()).find(word => round.count > 0 || canOpenWith(word))
     : (round.language === "en" ? "apple" : "사과");
-  status(option ? "힌트 · ‘" + option + "’를 써 볼 수 있어." : "쉬운 힌트를 찾지 못했어.");
+  status(option ? "힌트 · 추천 단어 ‘" + option + "’" : "쉬운 힌트를 찾지 못했어.");
 });
 $("giveUp").addEventListener("click", () => finish(false));
 $("again").addEventListener("click", () => {
