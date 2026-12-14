@@ -16600,11 +16600,15 @@ const baseChallenge = {easy:0, normal:1, hard:2};
 const worlds = [
   {wins:0,name:"초록 숲",monster:"블록 몬스터",sprite:"cpu",floor:["#6b4629","#689c40","#b3d567","#906140","#543923"]},
   {wins:3,name:"수정 동굴",monster:"수정 박쥐",sprite:"bat",floor:["#392e5a","#705d9a","#b6a3ed","#544778","#2e244b"]},
-  {wins:6,name:"용암 화산",monster:"용암 골렘",sprite:"golem",floor:["#522a31","#a0422e","#f59446","#783537","#361d29"]}
+  {wins:6,name:"용암 화산",monster:"용암 골렘",sprite:"golem",floor:["#522a31","#a0422e","#f59446","#783537","#361d29"]},
+  {wins:9,name:"눈꽃 산맥",monster:"얼음 늑대",sprite:"wolf",floor:["#4c708f","#83bed4","#e5faff","#a9d8ec","#36566f"]},
+  {wins:12,name:"황금 모래 사막",monster:"모래 전갈",sprite:"scorpion",floor:["#825043","#d39153","#fbce7d","#b66e46","#603c38"]},
+  {wins:15,name:"깊은 바다",monster:"빛나는 해파리",sprite:"jelly",floor:["#154447","#246966","#61c6b2","#347f7d","#10393e"]},
+  {wins:18,name:"달 기지",monster:"달 탐사 로봇",sprite:"robot",floor:["#40385f","#716792","#ccc3e5","#8e83b1","#312947"]}
 ];
 
 function worldIndex(wins) {
-  return wins >= worlds[2].wins ? 2 : wins >= worlds[1].wins ? 1 : 0;
+  return worlds.findLastIndex(world => wins >= world.wins);
 }
 const computerOpeners = {
   ko:["사과","바다","나비","학교","나무"],
@@ -16694,7 +16698,7 @@ function recordWin(amount) {
     current.wins += 1;
     const after = worldIndex(current.wins);
     if (round === match && after > before) {
-      $("worldUnlock").textContent = worlds[after].name + "이 열렸어!";
+      $("worldUnlock").textContent = "새 스테이지 해금 · " + worlds[after].name;
       $("worldUnlock").hidden = false;
     }
   });
@@ -17014,7 +17018,7 @@ function start(level, first) {
   reserveGear(round);
   composing = false;
   showMatch(true);
-  $("mode").textContent = (round.language === "en" ? "English · " : "난이도 ") + levels[level];
+  $("mode").textContent = (round.language === "en" ? "English · " : "난이도 ") + levels[level] + " · " + worlds[world].name;
   $("cpuName").textContent = worlds[world].monster;
   $("worldUnlock").hidden = true;
   $("play").hidden = $("tools").hidden = false;
@@ -17357,6 +17361,10 @@ function block(x,y,w,h,color) {
   sky.fillRect(x,y,w,h);
 }
 function paintTerrain(stage) {
+  if (stage > 2) {
+    drawNewTerrain(worlds[stage].sprite);
+    return;
+  }
   if (stage === 0) {
     block(0,0,320,112,"#92caff");
     block(19,17,27,6,"#e9f7ff"); block(25,13,12,4,"#e9f7ff");
@@ -17423,6 +17431,99 @@ function paintTerrain(stage) {
     block(x,y,3,3,"#f6a964");
   }
 }
+
+function drawNewTerrain(sprite) {
+  if (sprite === "wolf") {
+    block(0,0,320,112,"#a8d8ef");
+    block(248,12,22,22,"#f8faff");
+    for (let x=0; x<320; x+=4) {
+      const ridge = Math.min(83,29 + Math.abs(x-62)*.82,41 + Math.abs(x-162)*.76,26 + Math.abs(x-266)*.9);
+      const line = Math.round(ridge/3)*3;
+      block(x,line,4,112-line,"#789fc3");
+      block(x,line,4,Math.max(3,21-(line%12)),"#edfaff");
+      const snow = 89+Math.round(Math.sin(x/26)*3)*3;
+      block(x,snow,4,112-snow,"#cce8f4");
+      block(x,snow,4,3,"#f2fdff");
+    }
+    for (const [x,y] of [[28,83],[54,93],[229,85],[282,90]]) {
+      block(x,y,3,8,"#3b5c78");
+      block(x-9,y-12,21,14,"#477a91");
+      block(x-6,y-19,15,13,"#588699");
+      block(x-3,y-23,9,7,"#f4fcff");
+      block(x-6,y-14,15,3,"#d2e9f4");
+    }
+    return;
+  }
+  if (sprite === "scorpion") {
+    block(0,0,320,112,"#ed9d6d");
+    block(251,16,29,29,"#ffe3a4");
+    block(0,51,320,16,"#f4b577");
+    for (let x=0; x<320; x+=5) {
+      const dune = 65 + Math.round(Math.sin(x/40)*4)*3;
+      const near = 93 + Math.round(Math.sin(x/34+2)*3)*3;
+      block(x,dune,5,112-dune,"#ca7756");
+      block(x,near,5,112-near,"#dda368");
+      block(x,near,5,3,"#f4c680");
+    }
+    for (const [x,y] of [[44,81],[77,94],[238,89],[296,91]]) {
+      block(x,y-24,6,26,"#4c7062");
+      block(x-6,y-15,6,4,"#638a67");
+      block(x-7,y-22,4,10,"#638a67");
+      block(x+6,y-12,8,4,"#486659");
+      block(x+11,y-18,4,8,"#486659");
+    }
+    return;
+  }
+  if (sprite === "jelly") {
+    block(0,0,320,112,"#194862");
+    block(0,0,320,12,"#307c88");
+    block(0,12,320,14,"#256477");
+    for (let x=8; x<320; x+=31) {
+      const y = 21+(x*5)%38;
+      block(x,y,3,3,"#75cec7");
+      block(x+5,y-4,2,2,"#539baf");
+      block(x+10,y+13,5,2,"#62b0b6");
+    }
+    for (let x=0; x<320; x+=5) {
+      const bottom = 86+Math.round(Math.sin(x/25)*3)*3;
+      block(x,bottom,5,112-bottom,"#226265");
+      block(x,bottom,5,2,"#397b76");
+    }
+    for (const [x,y,color] of [[34,90,"#eb8d91"],[67,99,"#65b796"],[248,86,"#b68dd0"],[284,101,"#e6978c"]]) {
+      block(x,y-23,5,23,color);
+      block(x-6,y-13,6,3,color);
+      block(x-8,y-20,3,9,color);
+      block(x+5,y-9,8,3,color);
+      block(x+10,y-16,3,9,color);
+    }
+    return;
+  }
+  block(0,0,320,112,"#211b42");
+  block(0,54,320,25,"#2f2a56");
+  block(255,12,16,4,"#a0e5f0");
+  block(250,16,26,5,"#78cbe0");
+  block(247,21,32,12,"#78cbe0");
+  block(251,33,24,5,"#5799c4");
+  block(257,38,12,3,"#5799c4");
+  block(251,21,9,5,"#84d8b6");
+  block(263,28,10,5,"#94e1bc");
+  for (let x=13; x<315; x+=17) {
+    block(x,6+(x*17)%52,2,2,"#eee1f4");
+  }
+  for (let x=0; x<320; x+=5) {
+    const ground = 83+Math.round(Math.cos(x/24)*4)*3;
+    block(x,ground,5,112-ground,"#615684");
+    block(x,ground,5,3,"#9087b6");
+  }
+  for (const [x,y] of [[36,80],[240,91]]) {
+    block(x,y-17,38,18,"#373858");
+    block(x+4,y-20,27,5,"#aca8c9");
+    block(x+21,y-25,3,8,"#b8a9d7");
+    block(x+20,y-27,5,2,"#ff9cb1");
+    block(x+5,y-11,9,5,"#64d4e0");
+    block(x+21,y-11,9,5,"#64d4e0");
+  }
+}
 paintTerrain(worldIndex(wallet.wins));
 
 const arena = $("fighters");
@@ -17475,6 +17576,51 @@ const sprites = {
       ".ABCCCDDEEDCCBAA..",".ABCCCCCDCCCCBA..","..ABCCCEDCCBA....",
       "...ABCCDDCBA.....","...ABBCDDCAA.....","...ABBA.ABBA....",
       "..ABBA...ABBA....","..AAAA...AAAA...."
+    ]
+  },
+  wolf:{
+    light:"#bbf3ff",
+    colors:{A:"#2a4665",B:"#547ba2",C:"#89bad6",D:"#d4f1fa",E:"#f6fdff",F:"#58e4df"},
+    rows:[
+      ".......AA......AA...","......ABCA....ACBA..","......ABCCA..ACCBA..","A.....ABCDDCCDCCBA..",
+      "ABA...ACDEEDDDEDBA..","ABCA.ACDEFDDEFEDBA..",".ACDAACDDDDDDDDBA..","..ADDACDEEEEEDDBA..",
+      "...AACCDDAAAADBA...","...ABCDDDDADDDBA...","...ABCCDDDDDDCBA...","...ABCCCCCCCCBA....",
+      "...ABCCCCCCBBA.....","....ABBCBBBBA......","....ABBA.ABBA......","....ADBA.ADBA......",
+      "...AAAA..AAAA......"
+    ]
+  },
+  scorpion:{
+    light:"#ffcb82",
+    colors:{A:"#52343c",B:"#925343",C:"#c47754",D:"#f7ba70",E:"#fff19c",F:"#593949"},
+    rows:[
+      ".........AAAA.......","........ACDDDA......","........ADAAACA.....",".........A..ACDA....",
+      "............ADCA....",".............ACA....","...AA.......ACDA.AA.","..ADCA.....ACDCAACDA",
+      ".ADCDCA.AAAACDAACDCA",".ACD.AAACDDCAA.ADCA.",".ACDCAACDEEDCAADCCA.",
+      "..AAADCDDDDCDDAAAA..","..AACCDDDDCCCAAAA...","...AACCCCCCCAAA.....","..ACAAABBAABACA.....",
+      ".AA..AAA.AAA..AA...."
+    ]
+  },
+  jelly:{
+    light:"#ffa8ee",
+    colors:{A:"#463572",B:"#8a58a6",C:"#d380cb",D:"#ffa8e6",E:"#ffe4f8",F:"#79f3ed"},
+    rows:[
+      ".......AAAAAA.......",".....AACCDDDCAA.....","....ACDDDEEEEDCA....","...ACDDEEEEEDDCCA...",
+      "..ACDDEDDDEDDDCDCA..","..ACDDDADDDADDDDBA..",".ACDDDDFDDDFDDDDBBA.",
+      ".ACDDDDDDDDDDDCBBBA.","..ABBCCDDDDCCBBBA...","...ACFAABBAAFCA.....",
+      "...ACFA.CCA.AFCA....","....ACFA.CCA.AFCA...","....ACFA.AFCA.AFCA..",
+      ".....AFA.AFA.AFCA...","......AFA.AFCAAA....",".......AA..AA......."
+    ]
+  },
+  robot:{
+    light:"#85fff4",
+    colors:{A:"#282744",B:"#54547a",C:"#858bb5",D:"#bbc5e1",E:"#62e8e4",F:"#9570dc",G:"#ffe288"},
+    rows:[
+      ".........GG.........",".........FA.........",".........FA.........",".....AAAAAAAAAA.....",
+      "....ACDDDDDDDDCA....","....ACBAAAAAABCA....","....ACBEEEEEEBCA....","....ACBEAEEAEBCA....",
+      "....ACBEEEEEEBCA....","....ACCBBBBBCCCA....",".....AAAAAAAAAA.....",
+      "...AADCFFGGFFCDDA...","..ACADCCCCCCCCADCA..","..ACADCCEECCCCADCA..",
+      "..ABACCCEECCCCABBA..","..AAACCCCCCCCAAAA..",".....ABBAABBA.......",
+      ".....ADBAADBA.......","....AAAA..AAAA......"
     ]
   }
 };
