@@ -40,8 +40,41 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align
 .shop-item button{min-height:43px;padding-inline:8px}
 #shopStatus{min-height:1.5em;margin:8px 0 0;color:#ccf5ba}
 #sound{justify-self:end;min-height:44px;padding:5px 10px}
-.brand{display:flex;align-items:center;gap:10px}
-.block{width:19px;height:19px;background:#854d2e;box-shadow:inset 0 6px #83d959,inset -4px -4px #5b392b;border:2px solid #10170f}
+.brand{display:flex;align-items:center;gap:8px;line-height:1.18}
+.avatar-button{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;
+  border:2px solid #68845e;background:#253d30;box-shadow:inset 0 2px #ffffff20}
+.avatar-button:hover{background:#375746;border-color:#b2df9d}
+.avatar-button canvas{width:36px;height:29px;image-rendering:pixelated}
+.avatar-dialog{width:min(610px,calc(100% - 20px));max-height:calc(100dvh - 20px)}
+.avatar-dialog .shop-heading{margin-bottom:11px}
+.avatar-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:15px}
+.avatar-board{position:relative;box-sizing:content-box;width:min(100%,266px,calc((100dvh - 118px) * .8695));
+  margin-inline:auto;aspect-ratio:20/23;border:2px solid #789575;background:#263d34;
+  background-image:conic-gradient(#304a40 25%,transparent 0 50%,#304a40 0 75%,transparent 0);
+  background-size:10% calc(200% / 23)}
+.avatar-board canvas{display:block;width:100%;height:100%;image-rendering:pixelated;touch-action:none;cursor:crosshair}
+.avatar-board::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(to right,#0e191a50 1px,transparent 1px),linear-gradient(to bottom,#0e191a50 1px,transparent 1px);
+  background-size:5% calc(100% / 23)}
+#avatarCursor{display:none;position:absolute;z-index:1;width:5%;height:calc(100% / 23);
+  border:2px solid #fff4b2;box-shadow:0 0 0 1px #152417;pointer-events:none}
+#avatarCanvas:focus-visible + #avatarCursor{display:block}
+.avatar-dialog p{margin:0;color:var(--muted);font-size:.84rem}
+.avatar-palette{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin:8px 0}
+.avatar-swatch{min-width:0;min-height:30px;border:2px solid #111e15;background:var(--swatch)}
+.avatar-swatch[aria-pressed="true"],#avatarErase[aria-pressed="true"]{border-color:#fff0a5;box-shadow:0 0 0 2px #a9c37d}
+.avatar-actions{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.avatar-actions .flat{min-height:40px;padding:5px 9px;font-size:.85rem}
+.avatar-actions button:disabled{opacity:.5;cursor:default}
+.avatar-color{position:relative;display:grid;place-items:center;overflow:hidden}
+.avatar-color input{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;padding:0;opacity:0;cursor:pointer}
+.avatar-color:focus-within{outline:3px solid #ffdf84;outline-offset:2px}
+.avatar-dialog .pixel{width:100%}
+#avatarStatus{margin-top:8px;color:#ffde98}
+@media(max-width:560px){
+  .avatar-layout{grid-template-columns:1fr;gap:11px}
+  .avatar-board{width:min(100%,215px,calc(100dvh * .31))}
+}
 .shell{border:3px solid #415240;box-shadow:0 8px 0 #080d08;background:var(--earth)}
 .scene{position:relative;min-height:290px;display:grid;place-items:center;text-align:center;isolation:isolate;overflow:hidden;background:#92cbff;color:#fff}
 #terrain{position:absolute;inset:0;width:100%;height:100%;z-index:-2;image-rendering:pixelated}
@@ -162,7 +195,12 @@ html.keyboard-open .shell{
 <body>
 <div class="wrap">
   <header>
-    <span class="brand"><span class="block" aria-hidden="true"></span>끝말잇기 배틀</span>
+    <div class="brand">
+      <button id="avatarButton" class="avatar-button" type="button" aria-haspopup="dialog" aria-label="내 캐릭터 꾸미기" title="내 캐릭터 꾸미기">
+        <canvas id="avatarIcon" width="20" height="16" aria-hidden="true"></canvas>
+      </button>
+      <span>끝말잇기 배틀</span>
+    </div>
     <button id="gemShopButton" class="gem-wallet" type="button" aria-haspopup="dialog" aria-label="아이템 상점, 보석 0개">
       <span class="gem-stone" aria-hidden="true"></span>
       <span id="gemCount">0</span>
@@ -346,6 +384,31 @@ WordNet was used to help with the initial POS assignment:
       <ol id="log" class="log" aria-label="지금까지 나온 단어"></ol>
     </section>
   </main>
+  <dialog id="avatarEditor" class="shop-dialog avatar-dialog" aria-labelledby="avatarTitle">
+    <div class="shop-heading">
+      <h2 id="avatarTitle">내 캐릭터 꾸미기</h2>
+      <button id="avatarClose" class="flat" type="button">닫기</button>
+    </div>
+    <div class="avatar-layout">
+      <div class="avatar-board">
+        <canvas id="avatarCanvas" width="20" height="23" tabindex="0" aria-label="캐릭터 픽셀 그림판" aria-describedby="avatarHelp"></canvas>
+        <span id="avatarCursor" aria-hidden="true"></span>
+      </div>
+      <div>
+        <p id="avatarHelp">색을 고르고 칸을 누르거나 쓸어 그려 봐. 키보드로는 방향키로 움직이고 스페이스로 칠할 수 있어.</p>
+        <div id="avatarPalette" class="avatar-palette" role="group" aria-label="색상 팔레트"></div>
+        <div class="avatar-actions">
+          <span class="flat avatar-color">색 고르기<input id="avatarPick" type="color" value="#ffae43" aria-label="원하는 색 고르기"></span>
+          <button id="avatarErase" class="flat" type="button" aria-pressed="false">지우개</button>
+          <button id="avatarUndo" class="flat" type="button">되돌리기</button>
+          <button id="avatarClear" class="flat" type="button">새로 그리기</button>
+          <button id="avatarReset" class="flat" type="button">기본 모습</button>
+        </div>
+        <button id="avatarSave" class="pixel" type="button">저장하고 적용</button>
+        <p id="avatarStatus" role="status"></p>
+      </div>
+    </div>
+  </dialog>
   <dialog id="shop" class="shop-dialog" aria-labelledby="shopTitle">
     <div class="shop-heading">
       <h2 id="shopTitle">아이템 상점</h2>
@@ -17626,6 +17689,207 @@ const sprites = {
   }
 };
 
+const avatarKey = "dalli-word-battle:avatar:v1";
+const avatarCanvas = $("avatarCanvas");
+const avatarContext = avatarCanvas.getContext("2d");
+const avatarStamp = document.createElement("canvas");
+const avatarWidth = avatarStamp.width = avatarCanvas.width;
+const avatarHeight = avatarStamp.height = avatarCanvas.height;
+const avatarStampContext = avatarStamp.getContext("2d");
+const avatarDefault = sprites.player.rows.flatMap(row => Array.from(
+  {length:avatarWidth}, (_, x) => sprites.player.colors[row[x]] || ""
+));
+const avatarColors = {
+  "먹색":"#22243c", "흰색":"#ffffff", "밤색":"#60372d", "갈색":"#9e5b36",
+  "살구색":"#ffe0aa", "분홍색":"#ff91ae", "빨강":"#e74b57", "주황":"#ffae43",
+  "노랑":"#ffe266", "초록":"#69cb69", "하늘색":"#61c4e8", "보라색":"#a689e9"
+};
+let avatarSaved = readAvatar();
+let avatarDraft = [];
+let avatarUndo = [];
+let avatarColor = "#ffae43";
+let avatarPointer = null;
+let avatarLastPixel = null;
+let avatarCursor = [0,0];
+
+function readAvatar() {
+  try {
+    const colors = JSON.parse(localStorage.getItem(avatarKey));
+    if (Array.isArray(colors) && colors.length === avatarWidth * avatarHeight &&
+        colors.some(Boolean) && colors.every(color => typeof color === "string" && (color === "" || /^#[0-9a-f]{6}$/i.test(color)))) {
+      return colors;
+    }
+  } catch {}
+  return null;
+}
+
+function paintAvatar(context, colors) {
+  context.clearRect(0,0,avatarWidth,avatarHeight);
+  for (const [index,color] of colors.entries()) {
+    if (!color) continue;
+    context.fillStyle = color;
+    context.fillRect(index % avatarWidth,Math.floor(index / avatarWidth),1,1);
+  }
+}
+
+function showAvatar() {
+  const colors = avatarSaved || avatarDefault;
+  paintAvatar(avatarStampContext,colors);
+  const icon = $("avatarIcon").getContext("2d");
+  icon.clearRect(0,0,20,16);
+  icon.imageSmoothingEnabled = false;
+  if (colors.slice(0,avatarWidth * 12).some(Boolean)) {
+    icon.drawImage(avatarStamp,0,0,20,12,0,2,20,12);
+  } else {
+    icon.drawImage(avatarStamp,3,0,14,16);
+  }
+}
+
+function chooseAvatarColor(color) {
+  avatarColor = color;
+  $("avatarErase").setAttribute("aria-pressed", String(!color));
+  if (color) $("avatarPick").value = color;
+  for (const swatch of $("avatarPalette").children) {
+    swatch.setAttribute("aria-pressed", String(swatch.dataset.color === color));
+  }
+}
+
+function showAvatarDraft() {
+  paintAvatar(avatarContext,avatarDraft);
+  $("avatarUndo").disabled = avatarUndo.length === 0;
+  $("avatarStatus").textContent = "";
+}
+
+function rememberAvatarDraft() {
+  if (avatarUndo.length === 30) avatarUndo.shift();
+  avatarUndo.push(avatarDraft.slice());
+}
+
+function setAvatarCursor(x,y) {
+  avatarCursor = [x,y];
+  const cursor = $("avatarCursor");
+  cursor.style.left = (x / avatarWidth * 100) + "%";
+  cursor.style.top = (y / avatarHeight * 100) + "%";
+}
+
+function pointerAvatarPixel(event) {
+  const bounds = avatarCanvas.getBoundingClientRect();
+  const x = Math.floor((event.clientX - bounds.left) / bounds.width * avatarWidth);
+  const y = Math.floor((event.clientY - bounds.top) / bounds.height * avatarHeight);
+  return x >= 0 && x < avatarWidth && y >= 0 && y < avatarHeight ? [x,y] : null;
+}
+
+function drawAvatarStroke(from, to) {
+  const [x,y] = from;
+  const dx = to[0] - x;
+  const dy = to[1] - y;
+  const steps = Math.max(1,Math.abs(dx),Math.abs(dy));
+  for (let step = 0; step <= steps; step++) {
+    const column = Math.round(x + dx * step / steps);
+    const row = Math.round(y + dy * step / steps);
+    avatarDraft[row * avatarWidth + column] = avatarColor;
+  }
+  setAvatarCursor(...to);
+  showAvatarDraft();
+}
+
+for (const [name,color] of Object.entries(avatarColors)) {
+  const button = document.createElement("button");
+  button.className = "avatar-swatch";
+  button.type = "button";
+  button.dataset.color = color;
+  button.style.setProperty("--swatch",color);
+  button.setAttribute("aria-label",name);
+  button.title = name;
+  button.addEventListener("click", () => chooseAvatarColor(color));
+  $("avatarPalette").append(button);
+}
+chooseAvatarColor(avatarColor);
+showAvatar();
+
+$("avatarButton").addEventListener("click", () => {
+  $("word").blur();
+  stopVoice();
+  avatarDraft = (avatarSaved || avatarDefault).slice();
+  avatarUndo = [];
+  setAvatarCursor(0,0);
+  showAvatarDraft();
+  $("avatarEditor").showModal();
+});
+$("avatarClose").addEventListener("click", () => $("avatarEditor").close());
+$("avatarPick").addEventListener("input", event => chooseAvatarColor(event.target.value));
+$("avatarErase").addEventListener("click", () => chooseAvatarColor(""));
+$("avatarUndo").addEventListener("click", () => {
+  avatarDraft = avatarUndo.pop();
+  showAvatarDraft();
+});
+$("avatarClear").addEventListener("click", () => {
+  rememberAvatarDraft();
+  avatarDraft.fill("");
+  showAvatarDraft();
+});
+$("avatarReset").addEventListener("click", () => {
+  rememberAvatarDraft();
+  avatarDraft = avatarDefault.slice();
+  showAvatarDraft();
+});
+$("avatarSave").addEventListener("click", () => {
+  if (!avatarDraft.some(Boolean)) {
+    $("avatarStatus").textContent = "색을 한 칸 이상 칠하고 저장해 줘.";
+    return;
+  }
+  const isDefault = avatarDraft.every((color,index) => color === avatarDefault[index]);
+  try {
+    if (isDefault) localStorage.removeItem(avatarKey);
+    else localStorage.setItem(avatarKey,JSON.stringify(avatarDraft));
+  } catch {
+    $("avatarStatus").textContent = "이 브라우저에 그림을 저장할 수 없어.";
+    return;
+  }
+  avatarSaved = isDefault ? null : avatarDraft.slice();
+  showAvatar();
+  $("avatarEditor").close();
+});
+window.addEventListener("storage", event => {
+  if (event.key !== avatarKey && event.key !== null) return;
+  avatarSaved = readAvatar();
+  showAvatar();
+});
+
+avatarCanvas.addEventListener("pointerdown", event => {
+  if (event.button !== 0 || avatarPointer !== null) return;
+  const position = pointerAvatarPixel(event);
+  if (!position) return;
+  avatarCanvas.setPointerCapture(event.pointerId);
+  avatarPointer = event.pointerId;
+  avatarLastPixel = position;
+  rememberAvatarDraft();
+  drawAvatarStroke(position,position);
+});
+avatarCanvas.addEventListener("pointermove", event => {
+  if (event.pointerId !== avatarPointer) return;
+  const position = pointerAvatarPixel(event);
+  if (position) drawAvatarStroke(avatarLastPixel || position,position);
+  avatarLastPixel = position;
+});
+avatarCanvas.addEventListener("lostpointercapture", () => {
+  avatarPointer = null;
+  avatarLastPixel = null;
+});
+avatarCanvas.addEventListener("keydown", event => {
+  const [x,y] = avatarCursor;
+  const step = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
+  if (step) {
+    event.preventDefault();
+    setAvatarCursor(Math.max(0,Math.min(avatarWidth-1,x+step[0])),
+      Math.max(0,Math.min(avatarHeight-1,y+step[1])));
+  } else if (event.key === " " || event.key === "Enter") {
+    event.preventDefault();
+    rememberAvatarDraft();
+    drawAvatarStroke(avatarCursor,avatarCursor);
+  }
+});
+
 const gearArt = {
   sword:{
     position:[4,-18],
@@ -17698,14 +17962,21 @@ function fighter(x, foot, facing, sprite, action, happy = false) {
   const height = sprite.rows.length;
   const size = Math.min(2.6, arena.width / 58);
   const left = -10 * size;
-  for (const [y,row] of sprite.rows.entries()) {
-    for (const [x,code] of [...row].entries()) {
-      if (code === ".") continue;
-      const drawX = Math.round(left + x * size);
-      const drawY = Math.round((y-height) * size);
-      const w = Math.round(left + (x+1)*size) - drawX;
-      const h = Math.round((y+1-height)*size) - drawY;
-      fill(drawX, drawY, w, h, sprite.colors[code]);
+  const customPlayer = sprite === sprites.player && avatarSaved !== null;
+  if (customPlayer) {
+    pixel.imageSmoothingEnabled = false;
+    pixel.drawImage(avatarStamp,Math.round(left),Math.round(-avatarHeight*size),
+      Math.round(avatarWidth*size),Math.round(avatarHeight*size));
+  } else {
+    for (const [y,row] of sprite.rows.entries()) {
+      for (const [x,code] of [...row].entries()) {
+        if (code === ".") continue;
+        const drawX = Math.round(left + x * size);
+        const drawY = Math.round((y-height) * size);
+        const w = Math.round(left + (x+1)*size) - drawX;
+        const h = Math.round((y+1-height)*size) - drawY;
+        fill(drawX, drawY, w, h, sprite.colors[code]);
+      }
     }
   }
   if (sprite === sprites.player) {
@@ -17715,7 +17986,7 @@ function fighter(x, foot, facing, sprite, action, happy = false) {
       drawGear(pixel,id,x*size,y*size,size);
     }
   }
-  if (happy) {
+  if (happy && !customPlayer) {
     pixel.scale(size/2.6, size/2.6);
     fill(-3,-35,8,3,"#78352f");
     fill(-5,-37,3,3,"#78352f");
