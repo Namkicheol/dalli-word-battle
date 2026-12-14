@@ -17089,7 +17089,7 @@ function finish(won, blocked = false, defense = "") {
   $("play").hidden = $("tools").hidden = true;
   $("result").hidden = false;
   status("");
-  $("resultTitle").textContent = won ? "달리 승리!" : "컴퓨터 승리!";
+  $("resultTitle").textContent = won ? "플레이어 승!" : "컴퓨터 승리!";
   $("summary").textContent = won
     ? (defense ? defense + " 덕분에 컴퓨터의 한방 단어를 막았어!"
       : "컴퓨터가 첫 글자가 " + firstLetterText(last(round.previous)) + "인 단어를 찾지 못했어.")
