@@ -71,6 +71,10 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align
 .avatar-color:focus-within{outline:3px solid #ffdf84;outline-offset:2px}
 .avatar-dialog .pixel{width:100%}
 #avatarStatus{margin-top:8px;color:#ffde98}
+.avatar-dialog:has(.avatar-name-form:not([hidden])){width:min(400px,calc(100% - 20px))}
+.avatar-name-form{display:block}
+.avatar-name-form .avatar-actions{display:grid;grid-template-columns:auto minmax(0,1fr);margin:12px 0 0}
+#avatarNameStatus{color:#ffde98;margin-top:6px}
 @media(max-width:560px){
   .avatar-layout{grid-template-columns:1fr;gap:11px}
   .avatar-board{width:min(100%,215px,calc(100dvh * .31))}
@@ -113,6 +117,7 @@ h2{margin:0 0 12px;font-size:1.27rem}
 .actor{z-index:1;min-width:0;max-width:95%;margin-bottom:8px;background:#172a1af2;border:2px solid #a2ba7f;padding:2px 12px;box-shadow:0 3px #101710;color:#fff;font-weight:850}
 .actor.cpu{background:#242438f2;border-color:#ca9df4}
 .actor span{color:#bddaac;font-size:.75rem;margin-right:5px}
+#playerName{overflow-wrap:anywhere}
 .actor.cpu span{color:#e6bbff}
 .actor b{font-size:clamp(.9rem,3vw,1.25rem);overflow-wrap:anywhere}
 .match-row,.actions{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -216,7 +221,7 @@ html.keyboard-open .shell{
       </div>
       <div id="duel" class="duel" hidden>
         <canvas id="fighters" width="320" height="128" aria-hidden="true"></canvas>
-        <div class="actor"><span>나</span><b id="myWord">—</b></div>
+        <div class="actor"><span id="playerName">나</span><b id="myWord">—</b></div>
         <div class="actor cpu"><span id="cpuName">블록 몬스터</span><b id="cpuWord">—</b></div>
       </div>
     </div>
@@ -389,7 +394,7 @@ WordNet was used to help with the initial POS assignment:
       <h2 id="avatarTitle">내 캐릭터 꾸미기</h2>
       <button id="avatarClose" class="flat" type="button">닫기</button>
     </div>
-    <div class="avatar-layout">
+    <div id="avatarDrawing" class="avatar-layout">
       <div class="avatar-board">
         <canvas id="avatarCanvas" width="20" height="23" tabindex="0" aria-label="캐릭터 픽셀 그림판" aria-describedby="avatarHelp"></canvas>
         <span id="avatarCursor" aria-hidden="true"></span>
@@ -408,6 +413,15 @@ WordNet was used to help with the initial POS assignment:
         <p id="avatarStatus" role="status"></p>
       </div>
     </div>
+    <form id="avatarNameForm" class="avatar-name-form" hidden>
+      <label for="avatarName">캐릭터 이름</label>
+      <input id="avatarName" type="text" maxlength="20" placeholder="예: 달리" autocomplete="off" required aria-describedby="avatarNameStatus">
+      <p id="avatarNameStatus" role="status"></p>
+      <div class="avatar-actions">
+        <button id="avatarNameBack" class="flat" type="button">그림으로 돌아가기</button>
+        <button class="pixel" type="submit">이름 저장</button>
+      </div>
+    </form>
   </dialog>
   <dialog id="shop" class="shop-dialog" aria-labelledby="shopTitle">
     <div class="shop-heading">
@@ -17704,7 +17718,7 @@ const avatarColors = {
   "살구색":"#ffe0aa", "분홍색":"#ff91ae", "빨강":"#e74b57", "주황":"#ffae43",
   "노랑":"#ffe266", "초록":"#69cb69", "하늘색":"#61c4e8", "보라색":"#a689e9"
 };
-let avatarSaved = readAvatar();
+let avatarProfile = readAvatar();
 let avatarDraft = [];
 let avatarUndo = [];
 let avatarColor = "#ffae43";
@@ -17714,13 +17728,16 @@ let avatarCursor = [0,0];
 
 function readAvatar() {
   try {
-    const colors = JSON.parse(localStorage.getItem(avatarKey));
+    const saved = JSON.parse(localStorage.getItem(avatarKey));
+    const name = typeof saved?.name === "string" ? saved.name.trim().slice(0,20) : "";
+    const colors = Array.isArray(saved) ? saved : saved?.colors;
     if (Array.isArray(colors) && colors.length === avatarWidth * avatarHeight &&
         colors.some(Boolean) && colors.every(color => typeof color === "string" && (color === "" || /^#[0-9a-f]{6}$/i.test(color)))) {
-      return colors;
+      return {name,colors};
     }
+    return {name,colors:null};
   } catch {}
-  return null;
+  return {name:"",colors:null};
 }
 
 function paintAvatar(context, colors) {
@@ -17733,7 +17750,9 @@ function paintAvatar(context, colors) {
 }
 
 function showAvatar() {
-  const colors = avatarSaved || avatarDefault;
+  const colors = avatarProfile.colors || avatarDefault;
+  $("playerName").textContent = avatarProfile.name || "나";
+  $("avatarButton").title = avatarProfile.name ? avatarProfile.name + " 꾸미기" : "내 캐릭터 꾸미기";
   paintAvatar(avatarStampContext,colors);
   const icon = $("avatarIcon").getContext("2d");
   icon.clearRect(0,0,20,16);
@@ -17810,8 +17829,10 @@ showAvatar();
 $("avatarButton").addEventListener("click", () => {
   $("word").blur();
   stopVoice();
-  avatarDraft = (avatarSaved || avatarDefault).slice();
+  avatarDraft = (avatarProfile.colors || avatarDefault).slice();
   avatarUndo = [];
+  $("avatarName").value = avatarProfile.name;
+  showAvatarNameStep(false);
   setAvatarCursor(0,0);
   showAvatarDraft();
   $("avatarEditor").showModal();
@@ -17833,26 +17854,48 @@ $("avatarReset").addEventListener("click", () => {
   avatarDraft = avatarDefault.slice();
   showAvatarDraft();
 });
+function showAvatarNameStep(naming) {
+  $("avatarDrawing").hidden = naming;
+  $("avatarNameForm").hidden = !naming;
+  $("avatarTitle").textContent = naming ? "캐릭터 이름 정하기" : "내 캐릭터 꾸미기";
+  $("avatarNameStatus").textContent = "";
+}
+
 $("avatarSave").addEventListener("click", () => {
   if (!avatarDraft.some(Boolean)) {
     $("avatarStatus").textContent = "색을 한 칸 이상 칠하고 저장해 줘.";
     return;
   }
-  const isDefault = avatarDraft.every((color,index) => color === avatarDefault[index]);
-  try {
-    if (isDefault) localStorage.removeItem(avatarKey);
-    else localStorage.setItem(avatarKey,JSON.stringify(avatarDraft));
-  } catch {
-    $("avatarStatus").textContent = "이 브라우저에 그림을 저장할 수 없어.";
+  showAvatarNameStep(true);
+  $("avatarName").focus();
+});
+$("avatarNameBack").addEventListener("click", () => {
+  showAvatarNameStep(false);
+  $("avatarSave").focus();
+});
+$("avatarNameForm").addEventListener("submit", event => {
+  event.preventDefault();
+  const name = $("avatarName").value.trim();
+  if (!name) {
+    $("avatarNameStatus").textContent = "캐릭터 이름을 써 줘.";
+    $("avatarName").focus();
     return;
   }
-  avatarSaved = isDefault ? null : avatarDraft.slice();
+  const isDefault = avatarDraft.every((color,index) => color === avatarDefault[index]);
+  const profile = {name,colors:isDefault ? null : avatarDraft.slice()};
+  try {
+    localStorage.setItem(avatarKey,JSON.stringify(profile));
+  } catch {
+    $("avatarNameStatus").textContent = "이 브라우저에 캐릭터를 저장할 수 없어.";
+    return;
+  }
+  avatarProfile = profile;
   showAvatar();
   $("avatarEditor").close();
 });
 window.addEventListener("storage", event => {
   if (event.key !== avatarKey && event.key !== null) return;
-  avatarSaved = readAvatar();
+  avatarProfile = readAvatar();
   showAvatar();
 });
 
@@ -17962,7 +18005,7 @@ function fighter(x, foot, facing, sprite, action, happy = false) {
   const height = sprite.rows.length;
   const size = Math.min(2.6, arena.width / 58);
   const left = -10 * size;
-  const customPlayer = sprite === sprites.player && avatarSaved !== null;
+  const customPlayer = sprite === sprites.player && avatarProfile.colors !== null;
   if (customPlayer) {
     pixel.imageSmoothingEnabled = false;
     pixel.drawImage(avatarStamp,Math.round(left),Math.round(-avatarHeight*size),
