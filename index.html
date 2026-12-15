@@ -17270,9 +17270,13 @@ function chainLetter() {
   return last(round.cut || round.previous);
 }
 
+function swordWord(piece = round.cut) {
+  return piece.length >= 2 ? piece : round.previous;
+}
+
 function canUseSword() {
   return gearUses("sword") > 0 && round.state === "player" &&
-    !round.cut && round.lastSpeaker === "cpu" && round.previous.length >= 2;
+    round.lastSpeaker === "cpu" && swordWord().length >= 2;
 }
 
 function showSwordSkill() {
@@ -17287,12 +17291,19 @@ function cutParts(word) {
   return [word.slice(0,middle),word.slice(middle)];
 }
 
+function canContinueAfterCut(word, uses) {
+  return cutParts(word).some(part =>
+    available(last(part)).length > 0 ||
+    (uses > 1 && canContinueAfterCut(swordWord(part), uses-1)));
+}
+
 $("swordSkill").addEventListener("click", () => {
   if (!canUseSword()) return;
   stopVoice();
   $("word").blur();
-  $("cutWord").textContent = round.previous;
-  const halves = cutParts(round.previous);
+  const word = swordWord();
+  $("cutWord").textContent = word;
+  const halves = cutParts(word);
   document.querySelectorAll("[data-cut]").forEach(button => {
     const part = halves[Number(button.dataset.cut)];
     button.querySelector("strong").textContent = part;
@@ -17305,15 +17316,19 @@ $("cancelCut").addEventListener("click", () => $("swordCut").close());
 document.querySelectorAll("[data-cut]").forEach(button => {
   button.addEventListener("click", () => {
     if (!canUseSword()) return;
-    round.cut = cutParts(round.previous)[Number(button.dataset.cut)];
+    round.cut = cutParts(swordWord())[Number(button.dataset.cut)];
     round.gear.sword.left -= 1;
     $("swordCut").close();
     playSound("flight", .35);
     const letter = chainLetter();
-    if (!available(letter).length) return finish(false, true);
+    const blocked = !available(letter).length;
+    if (blocked && !(canUseSword() && canContinueAfterCut(swordWord(), gearUses("sword")))) {
+      return finish(false, true);
+    }
     showPrompt(letter);
     showWallet();
-    status("⚔ 선택한 조각 ‘" + round.cut + "’ · 다음 글자 " + firstLetterText(letter));
+    status(blocked ? "⚔ 지금 조각에는 이을 단어가 없어. 검으로 한 번 더 잘라 봐."
+      : "⚔ 선택한 조각 ‘" + round.cut + "’ · 다음 글자 " + firstLetterText(letter));
     $("word").value = "";
     $("word").focus();
   });
@@ -17461,7 +17476,7 @@ $("turn").addEventListener("submit", event => {
     speakAnswer(answer);
     round.state = "player";
     const blocked = !available(last(answer)).length;
-    const rescue = blocked && canUseSword() && cutParts(answer).some(part => available(last(part)).length);
+    const rescue = blocked && canUseSword() && canContinueAfterCut(answer, gearUses("sword"));
     if (blocked && !rescue) return finish(false, true);
     showPrompt(last(answer));
     status(blocked ? "⚔ 검 기술로 단어를 자르면 이어 갈 수 있어."
