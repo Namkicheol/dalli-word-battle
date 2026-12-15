@@ -16559,6 +16559,7 @@ const koreanGameWords = [
   "빵집","빵가루","빵칼","빵틀","빵봉지",
   "듬쑥"
 ];
+const koreanPlayerWords = ["과산화나트륨","질산나트륨","산화나트륨"];
 const koreanFamiliar = new Set(`
 사과 징검다리 과자 과일 과학 과녁 과수원 자전거 자두 자석 자물쇠 자라 자원 자유 자수 자장가 일기 일기장 일요일 일기예보
 거미 거울 거리 거북이 거북선 거위 미소 미로 미역 미술 미술관 미나리 소나무 소방차 소풍 소금 소리 소원 소라 소나기
@@ -16666,9 +16667,9 @@ yellow yard year yarn yacht yak yogurt yawn
 zebra zoo zipper zigzag zone zero zoom
 `.trim().split(/\s+/));
 
-function dictionaryIndex(id, familiar, extra = []) {
+function dictionaryIndex(id, familiar, extra = [], playerWords = []) {
   const gameWords = new Set(extra);
-  const words = new Set([...gameWords, ...document.getElementById(id).textContent.trim().split(/\s+/)]);
+  const words = new Set([...gameWords, ...playerWords, ...document.getElementById(id).textContent.trim().split(/\s+/)]);
   const starts = new Map();
   const commonStarts = new Map();
   for (const word of words) {
@@ -16683,7 +16684,7 @@ function dictionaryIndex(id, familiar, extra = []) {
   return {words, starts, commonStarts};
 }
 const dictionaries = {
-  ko:dictionaryIndex("standard-words", koreanFamiliar, koreanGameWords),
+  ko:dictionaryIndex("standard-words", koreanFamiliar, koreanGameWords, koreanPlayerWords),
   en:dictionaryIndex("english-words", englishFamiliar)
 };
 let selectedLanguage = "ko";
