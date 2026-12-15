@@ -32,6 +32,12 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align
 .shop-item strong,.shop-item small{display:block}
 .shop-item small{color:#c1d3b6;font-size:.78rem}
 .shop-item .item-effect{color:#a7e8d6}
+.shop-item[data-tier="2"]{border-color:#4edacc}
+.shop-item[data-tier="3"]{border-color:#f3c260}
+.shop-controls{display:grid;gap:5px}
+.shop-controls .gear-upgrade{color:#eafffc;font-size:.78rem;font-weight:850;padding:4px 8px}
+.shop-controls [disabled]{opacity:.6}
+#gearRemaining{margin:6px 0 0;color:#b1fff0;font-size:.8rem}
 .sword-skill{color:#ddfbff;border-color:#79adc7;background:#27414b}
 .cut-word{color:#9de8f0;font-weight:900}
 .cut-options{display:grid;grid-template-columns:1fr 1fr;gap:9px}
@@ -379,6 +385,7 @@ WordNet was used to help with the initial POS assignment:
         <button id="swordSkill" class="flat sword-skill" type="button" aria-haspopup="dialog" hidden>⚔ 검 기술</button>
         <button id="giveUp" class="flat" type="button">그만하기</button>
       </div>
+      <p id="gearRemaining" hidden></p>
       <div id="result" hidden>
         <h2 id="resultTitle" tabindex="-1"></h2>
         <p id="summary"></p>
@@ -429,22 +436,31 @@ WordNet was used to help with the initial POS assignment:
       <button id="closeShop" class="flat" type="button">닫기</button>
     </div>
     <p class="shop-balance">보석 <span id="shopGems">0</span>개</p>
-    <p class="source">장착한 아이템은 한 판 동안 쓸 수 있어.</p>
+    <p class="source">강화하면 한 판에 최대 3회 쓸 수 있어. 장착한 아이템은 판이 끝나면 사라져.</p>
     <ul class="shop-items">
       <li class="shop-item">
         <canvas data-gear-icon="sword" width="16" height="16" aria-hidden="true"></canvas>
-        <div><strong>검</strong><small id="swordState">보석 6개</small><small class="item-effect">한 판에 한 번 단어를 반으로 자르기</small></div>
-        <button id="swordAction" class="pixel" type="button" data-item="sword" aria-label="검 구매, 보석 6개">구매</button>
+        <div><strong>검</strong><small id="swordState">보석 6개</small><small class="item-effect">단어를 반으로 자르기</small></div>
+        <div class="shop-controls">
+          <button id="swordAction" class="pixel" type="button" data-item="sword" aria-label="검 구매, 보석 6개">구매</button>
+          <button id="swordUpgrade" class="flat gear-upgrade" type="button" data-item="sword" data-action="upgrade" hidden></button>
+        </div>
       </li>
       <li class="shop-item">
         <canvas data-gear-icon="armor" width="16" height="16" aria-hidden="true"></canvas>
         <div><strong>갑옷</strong><small id="armorState">보석 12개</small><small class="item-effect">장착하면 컴퓨터의 한방 단어 막기</small></div>
-        <button id="armorAction" class="pixel" type="button" data-item="armor" aria-label="갑옷 구매, 보석 12개">구매</button>
+        <div class="shop-controls">
+          <button id="armorAction" class="pixel" type="button" data-item="armor" aria-label="갑옷 구매, 보석 12개">구매</button>
+          <button id="armorUpgrade" class="flat gear-upgrade" type="button" data-item="armor" data-action="upgrade" hidden></button>
+        </div>
       </li>
       <li class="shop-item">
         <canvas data-gear-icon="shield" width="16" height="16" aria-hidden="true"></canvas>
         <div><strong>방패</strong><small id="shieldState">보석 8개</small><small class="item-effect">장착하면 컴퓨터의 한방 단어 막기</small></div>
-        <button id="shieldAction" class="pixel" type="button" data-item="shield" aria-label="방패 구매, 보석 8개">구매</button>
+        <div class="shop-controls">
+          <button id="shieldAction" class="pixel" type="button" data-item="shield" aria-label="방패 구매, 보석 8개">구매</button>
+          <button id="shieldUpgrade" class="flat gear-upgrade" type="button" data-item="shield" data-action="upgrade" hidden></button>
+        </div>
       </li>
     </ul>
     <p id="shopStatus" role="status"></p>
@@ -16577,7 +16593,7 @@ const koreanFamiliar = new Set(`
 폐교 폐장 폐업 폐지 폐품 폐기물 폐렴
 염소 염분 염색 염전 커피 커피콩 커튼 철새 철도 철쭉 철봉 철모 명함 명단 명절 명령
 색종이 색연필 색소 색깔 색상 육지 육수 육개장 육회 칼날 칼국수 칼집 틀니
-쑥갓 쑥떡 쑥국 쑥버무리 족발 족제비 족보 칩거 곡식 곡선 곡괭이 줄자 줄기 줄넘기 줄무늬
+쑥갓 쑥떡 쑥국 쑥버무리 갓김치 족발 족제비 족보 칩거 곡식 곡선 곡괭이 줄자 줄기 줄넘기 줄무늬
 팔꿈치 팔찌 팔뚝 팔걸이 뱀장어 뱀술 럼주 콘서트 콘센트 콘크리트 더위 더덕 더미
 당근 당나귀 당밀 당구 법원 법칙 법률 법정 굽다리 결승 결과 결말 결정
 술잔 술래 술래잡기 술병 찬바람 찬물 찬밥 톱니 톱니바퀴 톱밥 길가 길목 길이 길바닥
@@ -16724,6 +16740,11 @@ const items = {
   armor:{name:"갑옷",price:12},
   shield:{name:"방패",price:8}
 };
+const maxGearTier = 3;
+
+function upgradeCost(item, tier) {
+  return item.price * tier / 2;
+}
 
 function gemAmount(value) {
   return Number.isSafeInteger(value) && value >= 0 ? value : 0;
@@ -16733,19 +16754,22 @@ function readWallet() {
   try {
     const legacy = gemAmount(Number(localStorage.getItem(legacyGemKey)));
     const saved = JSON.parse(localStorage.getItem(walletKey));
-    if (!saved) return {gems:legacy, legacy, gear:{}, wins:0};
+    if (!saved) return {gems:legacy, legacy, gear:{}, tiers:{}, wins:0};
     const recorded = gemAmount(saved.legacy);
     const gear = {};
+    const tiers = {};
     for (const id of Object.keys(items)) {
       if (saved.gear?.[id] === "equipped" || saved.gear?.[id] === "owned") gear[id] = saved.gear[id];
+      const tier = saved.tiers?.[id];
+      if (gear[id] && Number.isInteger(tier) && tier >= 2 && tier <= maxGearTier) tiers[id] = tier;
     }
-    return {gems:gemAmount(saved.gems) + Math.max(0, legacy-recorded), legacy:Math.max(legacy,recorded), gear, wins:gemAmount(saved.wins)};
+    return {gems:gemAmount(saved.gems) + Math.max(0, legacy-recorded), legacy:Math.max(legacy,recorded), gear, tiers, wins:gemAmount(saved.wins)};
   } catch {
     return null;
   }
 }
 
-let wallet = readWallet() ?? {gems:0, legacy:0, gear:{}, wins:0};
+let wallet = readWallet() ?? {gems:0, legacy:0, gear:{}, tiers:{}, wins:0};
 let round;
 function showWallet() {
   const stage = worldIndex(wallet.wins);
@@ -16758,17 +16782,29 @@ function showWallet() {
   for (const [id,item] of Object.entries(items)) {
     const state = wallet.gear[id];
     const inUse = gearInPlay(id);
+    const tier = round?.gear[id]?.tier ?? wallet.tiers[id] ?? 1;
     const button = $(id+"Action");
     const label = inUse ? "사용 중" : state === "equipped" ? "해제" : state === "owned" ? "장착" : "구매";
     button.textContent = label;
     button.disabled = inUse || (!state && wallet.gems < item.price);
     button.dataset.action = inUse ? "" : state === "equipped" ? "unequip" : state === "owned" ? "equip" : "buy";
     button.setAttribute("aria-label", item.name + " " + label + (button.dataset.action === "buy" ? ", 보석 " + item.price + "개" : ""));
-    $(id+"State").textContent = inUse ? "이번 판 장착 중" : state === "equipped" ? "다음 판 장착" : state === "owned" ? "보유 중" : "보석 " + item.price + "개";
+    const caption = inUse ? "이번 판 · 남은 횟수 " + gearUses(id) + "회"
+      : state ? (state === "equipped" ? "다음 판 장착" : "보유 중") + " · " + tier + "회"
+        : "보석 " + item.price + "개 · 1회";
+    $(id+"State").textContent = caption;
+    const upgrade = $(id+"Upgrade");
+    const cost = upgradeCost(item, tier);
+    upgrade.hidden = inUse || !state || tier === maxGearTier;
+    upgrade.disabled = wallet.gems < cost;
+    upgrade.dataset.tier = tier;
+    upgrade.textContent = (tier+1) + "회로 강화 · " + cost + "💎";
+    upgrade.setAttribute("aria-label", item.name + " " + (tier+1) + "회로 강화, 보석 " + cost + "개");
+    updateGearIcon(id,tier);
   }
   showSwordSkill();
+  showGearRemaining();
 }
-showWallet();
 
 window.addEventListener("storage", event => {
   if (event.key === walletKey || event.key === legacyGemKey || event.key === null) {
@@ -16808,10 +16844,27 @@ function gearInPlay(id) {
   return Boolean(round?.gear[id]);
 }
 
+function gearUses(id) {
+  return round?.gear[id]?.left ?? 0;
+}
+
+function showGearRemaining() {
+  const labels = Object.entries(items).filter(([id]) => gearInPlay(id))
+    .map(([id,item]) => item.name + " " + gearUses(id) + "회");
+  $("gearRemaining").hidden = labels.length === 0;
+  $("gearRemaining").textContent = labels.length ? "남은 아이템 · " + labels.join(" · ") : "";
+}
+
+function activateGear(current, id) {
+  const tier = current.tiers[id] ?? 1;
+  round.gear[id] = {tier,left:tier};
+  delete current.gear[id];
+  delete current.tiers[id];
+}
+
 function equipItem(current, id) {
   if (round && round.state !== "finished") {
-    round.gear[id] = true;
-    delete current.gear[id];
+    activateGear(current, id);
   } else {
     current.gear[id] = "equipped";
   }
@@ -16820,10 +16873,9 @@ function equipItem(current, id) {
 // Reserve the equipped items for this match before another tab can reuse them.
 function reserveGear(match) {
   changeWallet(current => {
+    if (round !== match || match.state === "finished") return;
     for (const id of Object.keys(items)) {
-      if (current.gear[id] !== "equipped") continue;
-      delete current.gear[id];
-      if (round === match && match.state !== "finished") match.gear[id] = true;
+      if (current.gear[id] === "equipped") activateGear(current, id);
     }
   });
 }
@@ -16839,7 +16891,7 @@ $("gemShopButton").addEventListener("click", () => {
 $("closeShop").addEventListener("click", () => $("shop").close());
 document.querySelectorAll("[data-item]").forEach(button => {
   button.addEventListener("click", () => {
-    const {item:id,action} = button.dataset;
+    const {item:id,action,tier:displayedTier} = button.dataset;
     const item = items[id];
     changeWallet(current => {
       if (gearInPlay(id)) return;
@@ -16854,6 +16906,13 @@ document.querySelectorAll("[data-item]").forEach(button => {
       } else if (action === "unequip" && state === "equipped") {
         current.gear[id] = "owned";
         $("shopStatus").textContent = item.name + " 아이템을 벗었어.";
+      } else if (action === "upgrade" && state) {
+        const tier = current.tiers[id] ?? 1;
+        const cost = upgradeCost(item, tier);
+        if (tier >= maxGearTier || tier !== Number(displayedTier) || current.gems < cost) return;
+        current.gems -= cost;
+        current.tiers[id] = tier+1;
+        $("shopStatus").textContent = item.name + " 강화 완료! 한 판에 " + (tier+1) + "회 쓸 수 있어.";
       }
     });
   });
@@ -17046,22 +17105,21 @@ function familiarOptions(letter) {
 }
 
 function oneShotGuard() {
-  if (gearInPlay("shield")) return "방패";
-  if (gearInPlay("armor")) return "갑옷";
+  if (gearUses("shield") > 0) return "shield";
+  if (gearUses("armor") > 0) return "armor";
   return "";
 }
 
-function cpuMayUseTrap(playerMoves = round.count) {
-  return (round.first === "cpu" || playerMoves > 1) && !oneShotGuard();
+function cpuMayUseTrap() {
+  return round.first === "cpu" || round.count > 1;
 }
 
 function canOpenWith(word) {
   return familiarOptions(last(word)).some(answer =>
-    answer !== word && (cpuMayUseTrap(1) || replyCount(answer, word) > 0));
+    answer !== word && replyCount(answer, word) > 0);
 }
 
-function cpuAnswer(letter) {
-  const allowTrap = cpuMayUseTrap();
+function cpuAnswer(letter, allowTrap = cpuMayUseTrap()) {
   const options = familiarOptions(letter);
   const scored = options
     .map(word => ({word, replies:replyCount(word)}))
@@ -17114,7 +17172,7 @@ function start(level, first) {
   ({words:lexicon, starts:starting, commonStarts:familiarStarting} = dictionaries[selectedLanguage]);
   wallet = readWallet() ?? wallet;
   const world = worldIndex(wallet.wins);
-  round = {language:selectedLanguage, speak:false, level, first, world, challenge:baseChallenge[level]+world, used:new Set(), usedStarts:new Map(), previous:"", lastSpeaker:null, state:"player", count:0, attack:null, feedback:null, winner:null, cut:"", swordUsed:false, gear:{}};
+  round = {language:selectedLanguage, speak:false, level, first, world, challenge:baseChallenge[level]+world, used:new Set(), usedStarts:new Map(), previous:"", lastSpeaker:null, state:"player", count:0, attack:null, feedback:null, winner:null, cut:"", gear:{}};
   reserveGear(round);
   composing = false;
   showMatch(true);
@@ -17144,6 +17202,7 @@ function start(level, first) {
 function setLocks(busy) {
   $("submit").disabled = $("hint").disabled = $("voice").disabled = busy;
   showSwordSkill();
+  showGearRemaining();
 }
 
 function addWord(word, who) {
@@ -17212,15 +17271,15 @@ function chainLetter() {
 }
 
 function canUseSword() {
-  return gearInPlay("sword") && round?.state === "player" &&
-    !round.swordUsed && round.lastSpeaker === "cpu" && round.previous.length >= 2;
+  return gearUses("sword") > 0 && round.state === "player" &&
+    !round.cut && round.lastSpeaker === "cpu" && round.previous.length >= 2;
 }
 
 function showSwordSkill() {
   const button = $("swordSkill");
   button.hidden = !gearInPlay("sword");
   button.disabled = !canUseSword();
-  button.textContent = round?.swordUsed ? "검 사용함" : "⚔ 검 기술";
+  button.textContent = gearUses("sword") ? "⚔ 검 기술" : "검 사용함";
 }
 
 function cutParts(word) {
@@ -17247,13 +17306,13 @@ document.querySelectorAll("[data-cut]").forEach(button => {
   button.addEventListener("click", () => {
     if (!canUseSword()) return;
     round.cut = cutParts(round.previous)[Number(button.dataset.cut)];
-    round.swordUsed = true;
+    round.gear.sword.left -= 1;
     $("swordCut").close();
     playSound("flight", .35);
     const letter = chainLetter();
     if (!available(letter).length) return finish(false, true);
     showPrompt(letter);
-    showSwordSkill();
+    showWallet();
     status("⚔ 선택한 조각 ‘" + round.cut + "’ · 다음 글자 " + firstLetterText(letter));
     $("word").value = "";
     $("word").focus();
@@ -17387,11 +17446,17 @@ $("turn").addEventListener("submit", event => {
   status("컴퓨터가 단어를 생각 중…");
 
   timer = setTimeout(() => {
-    const answer = cpuAnswer(last(word));
-    if (!answer) {
-      const defense = familiarOptions(last(word)).length ? oneShotGuard() : "";
-      return finish(true, false, defense);
+    const letter = last(word);
+    let answer = cpuAnswer(letter);
+    let defense = "";
+    const guard = oneShotGuard();
+    if (guard && answer && replyCount(answer) === 0) {
+      round.gear[guard].left -= 1;
+      defense = items[guard].name;
+      answer = cpuAnswer(letter, false);
+      showWallet();
     }
+    if (!answer) return finish(true, false, defense);
     addWord(answer, "cpu");
     speakAnswer(answer);
     round.state = "player";
@@ -17400,7 +17465,7 @@ $("turn").addEventListener("submit", event => {
     if (blocked && !rescue) return finish(false, true);
     showPrompt(last(answer));
     status(blocked ? "⚔ 검 기술로 단어를 자르면 이어 갈 수 있어."
-      : "컴퓨터가 ‘" + answer + "’라고 했어. 네 차례야!");
+      : (defense ? defense + " 덕분에 한방 단어를 막았어! " : "") + "컴퓨터 답은 ‘" + answer + "’. 네 차례야!");
     setLocks(false);
   }, 420);
 });
@@ -17977,8 +18042,14 @@ const gearArt = {
   }
 };
 
-function drawGear(context, id, x, y, scale) {
+const gearTierColors = {
+  2:{X:"#103b46",A:"#cafff1",B:"#42e7cc",C:"#168896",D:"#2376a7",E:"#89ffde"},
+  3:{X:"#55312b",A:"#fff5bc",B:"#ffdf71",C:"#dc912e",D:"#b95338",E:"#fff490"}
+};
+
+function drawGear(context, id, x, y, scale, tier = 1) {
   const gear = gearArt[id];
+  const colors = gearTierColors[tier] || gear.colors;
   for (const [row,line] of gear.rows.entries()) {
     const top = Math.round(y + row*scale);
     const height = Math.round(y + (row+1)*scale) - top;
@@ -17986,18 +18057,23 @@ function drawGear(context, id, x, y, scale) {
       if (color === ".") continue;
       const left = Math.round(x + column*scale);
       const width = Math.round(x + (column+1)*scale) - left;
-      context.fillStyle = gear.colors[color];
+      context.fillStyle = colors[color];
       context.fillRect(left,top,width,height);
     }
   }
 }
 
-for (const icon of document.querySelectorAll("[data-gear-icon]")) {
-  const id = icon.dataset.gearIcon;
+function updateGearIcon(id, tier) {
+  const icon = document.querySelector('[data-gear-icon="' + id + '"]');
+  if (icon.closest(".shop-item").dataset.tier === String(tier)) return;
+  icon.closest(".shop-item").dataset.tier = tier;
   const x = Math.floor((16 - Math.max(...gearArt[id].rows.map(row => row.length))) / 2);
   const y = Math.floor((16 - gearArt[id].rows.length) / 2);
-  drawGear(icon.getContext("2d"),id,x,y,1);
+  const context = icon.getContext("2d");
+  context.clearRect(0,0,16,16);
+  drawGear(context,id,x,y,1,tier);
 }
+showWallet();
 
 function fill(x, y, width, height, color) {
   pixel.fillStyle = color;
@@ -18050,7 +18126,7 @@ function fighter(x, foot, facing, sprite, action, happy = false) {
     for (const id of ["armor","shield","sword"]) {
       if (!gearInPlay(id)) continue;
       const [x,y] = gearArt[id].position;
-      drawGear(pixel,id,x*size,y*size,size);
+      drawGear(pixel,id,x*size,y*size,size,round.gear[id].tier);
     }
   }
   if (happy && !customPlayer) {
