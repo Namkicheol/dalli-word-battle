@@ -100,6 +100,10 @@ h2{margin:0 0 12px;font-size:1.27rem}
 .source summary{cursor:pointer}
 .source pre{white-space:pre-wrap;overflow-wrap:anywhere}
 .levels{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.game-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.game-modes .pixel{min-height:68px;text-align:left;word-break:keep-all}
+.jump-mode{--button:#94d8f0}
+.mode-back{margin-bottom:12px}
 .order-options{display:grid;grid-template-columns:1fr 1fr;gap:9px}
 .order-options button{min-height:52px;padding-inline:8px}
 #orderBack{margin-top:10px}
@@ -210,7 +214,7 @@ html.keyboard-open .shell{
       <button id="avatarButton" class="avatar-button" type="button" aria-haspopup="dialog" aria-label="내 캐릭터 꾸미기" title="내 캐릭터 꾸미기">
         <canvas id="avatarIcon" width="20" height="16" aria-hidden="true"></canvas>
       </button>
-      <span>끝말잇기 배틀</span>
+      <span>끝말잇기</span>
     </div>
     <button id="gemShopButton" class="gem-wallet" type="button" aria-haspopup="dialog" aria-label="아이템 상점, 보석 0개">
       <span class="gem-stone" aria-hidden="true"></span>
@@ -222,8 +226,8 @@ html.keyboard-open .shell{
     <div class="scene">
       <canvas id="terrain" width="320" height="112" aria-hidden="true"></canvas>
       <div id="hero">
-        <h1>끝말잇기 배틀</h1>
-        <p class="hero-copy">단어를 이어 컴퓨터와 겨뤄 봐!</p>
+        <h1 id="heroTitle">끝말잇기</h1>
+        <p class="hero-copy" id="battleHeroCopy" hidden>단어를 이어 컴퓨터와 겨뤄 봐!</p>
       </div>
       <div id="duel" class="duel" hidden>
         <canvas id="fighters" width="320" height="128" aria-hidden="true"></canvas>
@@ -231,7 +235,20 @@ html.keyboard-open .shell{
         <div class="actor cpu"><span id="cpuName">블록 몬스터</span><b id="cpuWord">—</b></div>
       </div>
     </div>
-    <section id="menu" class="panel" aria-labelledby="menuTitle">
+    <section id="gamePicker" class="panel" aria-labelledby="gamePickerTitle">
+      <h2 id="gamePickerTitle">게임 종류 선택</h2>
+      <div class="game-modes">
+        <button id="battleMode" class="pixel" type="button">끝말잇기 배틀</button>
+        <button id="jumpMode" class="pixel jump-mode" type="button">끝말잇기 점프 월드</button>
+      </div>
+    </section>
+    <section id="jumpMenu" class="panel" aria-labelledby="jumpTitle" hidden>
+      <h2 id="jumpTitle" tabindex="-1">끝말잇기 점프 월드</h2>
+      <p>준비 중이야.</p>
+      <button id="jumpBack" class="flat" type="button">게임 종류 다시 고르기</button>
+    </section>
+    <section id="menu" class="panel" aria-labelledby="menuTitle" hidden>
+      <button id="battleBack" class="flat mode-back" type="button">게임 종류 다시 고르기</button>
       <div class="languages" role="group" aria-label="게임 언어">
         <button class="flat" type="button" data-language="ko" aria-pressed="true">한국어</button>
         <button class="flat" type="button" data-language="en" lang="en" aria-pressed="false">English</button>
@@ -17160,6 +17177,33 @@ function chooseOrder(level = null) {
   $("menuTitle").textContent = level ? levels[level] + " · 순서 선택" : "난이도 선택";
   if (level) document.querySelector('[data-first="player"]').focus();
 }
+
+function showGameMenu(mode) {
+  const battle = mode === "battle";
+  $("gamePicker").hidden = Boolean(mode);
+  $("jumpMenu").hidden = mode !== "jump";
+  $("menu").hidden = !battle;
+  $("heroTitle").textContent = battle ? "끝말잇기 배틀" : "끝말잇기";
+  $("battleHeroCopy").hidden = !battle;
+  chooseOrder();
+}
+
+$("battleMode").addEventListener("click", () => {
+  showGameMenu("battle");
+  document.querySelector("[data-level]").focus();
+});
+$("jumpMode").addEventListener("click", () => {
+  showGameMenu("jump");
+  $("jumpTitle").focus();
+});
+$("battleBack").addEventListener("click", () => {
+  showGameMenu();
+  $("battleMode").focus();
+});
+$("jumpBack").addEventListener("click", () => {
+  showGameMenu();
+  $("jumpMode").focus();
+});
 
 function start(level, first) {
   clearTimeout(timer);
