@@ -383,6 +383,7 @@ WordNet was used to help with the initial POS assignment:
         <button id="hint" class="flat" type="button">힌트</button>
         <button id="voice" class="flat" type="button">🎙 말하기</button>
         <button id="swordSkill" class="flat sword-skill" type="button" aria-haspopup="dialog" hidden>⚔ 검 기술</button>
+        <button id="armorSkill" class="flat" type="button" hidden>갑옷 · 한방 힌트</button>
         <button id="giveUp" class="flat" type="button">그만하기</button>
       </div>
       <p id="gearRemaining" hidden></p>
@@ -448,7 +449,7 @@ WordNet was used to help with the initial POS assignment:
       </li>
       <li class="shop-item">
         <canvas data-gear-icon="armor" width="16" height="16" aria-hidden="true"></canvas>
-        <div><strong>갑옷</strong><small id="armorState">보석 12개</small><small class="item-effect">장착하면 컴퓨터의 한방 단어 막기</small></div>
+        <div><strong>갑옷</strong><small id="armorState">보석 12개</small><small class="item-effect">이을 수 있는 한방 단어 알려주기</small></div>
         <div class="shop-controls">
           <button id="armorAction" class="pixel" type="button" data-item="armor" aria-label="갑옷 구매, 보석 12개">구매</button>
           <button id="armorUpgrade" class="flat gear-upgrade" type="button" data-item="armor" data-action="upgrade" hidden></button>
@@ -16802,7 +16803,7 @@ function showWallet() {
     upgrade.setAttribute("aria-label", item.name + " " + (tier+1) + "회로 강화, 보석 " + cost + "개");
     updateGearIcon(id,tier);
   }
-  showSwordSkill();
+  showItemSkills();
   showGearRemaining();
 }
 
@@ -17104,12 +17105,6 @@ function familiarOptions(letter) {
     .filter(word => !round.used.has(word));
 }
 
-function oneShotGuard() {
-  if (gearUses("shield") > 0) return "shield";
-  if (gearUses("armor") > 0) return "armor";
-  return "";
-}
-
 function cpuMayUseTrap() {
   return round.first === "cpu" || round.count > 1;
 }
@@ -17201,7 +17196,7 @@ function start(level, first) {
 
 function setLocks(busy) {
   $("submit").disabled = $("hint").disabled = $("voice").disabled = busy;
-  showSwordSkill();
+  showItemSkills();
   showGearRemaining();
 }
 
@@ -17211,6 +17206,7 @@ function addWord(word, who) {
   round.previous = word;
   round.lastSpeaker = who;
   round.cut = "";
+  round.armorHints = new Map();
   round.attack = {who, letter:last(word), time:performance.now()};
   const pitch = who === "player" ? 660 : 460;
   const rate = who === "player" ? 1.08 : .93;
@@ -17279,12 +17275,37 @@ function canUseSword() {
     round.lastSpeaker === "cpu" && swordWord().length >= 2;
 }
 
-function showSwordSkill() {
-  const button = $("swordSkill");
-  button.hidden = !gearInPlay("sword");
-  button.disabled = !canUseSword();
-  button.textContent = gearUses("sword") ? "⚔ 검 기술" : "검 사용함";
+function showItemSkills() {
+  const sword = $("swordSkill");
+  sword.hidden = !gearInPlay("sword");
+  sword.disabled = !canUseSword();
+  sword.textContent = gearUses("sword") ? "⚔ 검 기술" : "검 사용함";
+  const armor = $("armorSkill");
+  armor.hidden = !gearInPlay("armor");
+  armor.disabled = !canUseArmor();
 }
+
+function canUseArmor() {
+  return gearUses("armor") > 0 && round.state === "player" && Boolean(round.previous);
+}
+
+$("armorSkill").addEventListener("click", () => {
+  if (!canUseArmor()) return;
+  const letter = chainLetter();
+  let word = round.armorHints.get(letter);
+  if (!word) {
+    const isOneShot = candidate => candidate.length <= $("word").maxLength && replyCount(candidate) === 0;
+    word = familiarOptions(letter).find(isOneShot) || available(letter).find(isOneShot);
+    if (!word) {
+      status("지금 이을 수 있는 한방 단어가 없어.");
+      return;
+    }
+    round.armorHints.set(letter, word);
+    round.gear.armor.left -= 1;
+    showWallet();
+  }
+  status("갑옷 한방 힌트 · ‘" + word + "’");
+});
 
 function cutParts(word) {
   const middle = Math.ceil(word.length / 2);
@@ -17464,10 +17485,9 @@ $("turn").addEventListener("submit", event => {
     const letter = last(word);
     let answer = cpuAnswer(letter);
     let defense = "";
-    const guard = oneShotGuard();
-    if (guard && answer && replyCount(answer) === 0) {
-      round.gear[guard].left -= 1;
-      defense = items[guard].name;
+    if (gearUses("shield") > 0 && answer && replyCount(answer) === 0) {
+      round.gear.shield.left -= 1;
+      defense = items.shield.name;
       answer = cpuAnswer(letter, false);
       showWallet();
     }
