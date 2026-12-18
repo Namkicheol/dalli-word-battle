@@ -130,7 +130,9 @@ h2{margin:0 0 12px;font-size:1.27rem}
 #jumpForm .pixel{padding-inline:12px}
 #jumpStatus{min-height:1.5em;margin:8px 0;color:#d5f8d2}
 #jumpStatus[data-miss="true"]{color:#ffccae}
-.jump-shop-item{grid-template-columns:minmax(0,1fr) auto}
+.jump-shop-item{grid-template-columns:44px minmax(0,1fr) auto}
+.jump-shop-item .pixel{white-space:nowrap;font-size:.8rem;padding-inline:7px}
+.jump-island.jump-typed{border-top-color:#8bdce1;background:#397574}
 @media(orientation:landscape) and (max-height:600px){
   #jumpMenu{padding:10px 14px 12px}
   .jump-instruction{margin:5px 0}
@@ -279,6 +281,15 @@ html.keyboard-open .shell{
         <button id="jumpMode" class="pixel jump-mode" type="button">끝말잇기 점프 월드</button>
       </div>
     </section>
+    <section id="jumpPicker" class="panel" aria-labelledby="jumpPickerTitle" hidden>
+      <button id="jumpPickerBack" class="flat mode-back" type="button">게임 종류 다시 고르기</button>
+      <h2 id="jumpPickerTitle">점프 월드 난이도 선택</h2>
+      <div class="levels">
+        <button class="pixel level" type="button" data-jump-level="easy"><strong>약</strong><span>잇기 쉬운 단어</span></button>
+        <button class="pixel level medium" type="button" data-jump-level="normal"><strong>중</strong><span>보통 단어</span></button>
+        <button class="pixel level hard" type="button" data-jump-level="hard"><strong>강</strong><span>잇기 어려운 단어</span></button>
+      </div>
+    </section>
     <section id="jumpMenu" class="panel" aria-labelledby="jumpTitle" hidden>
       <div class="jump-header">
         <h2 id="jumpTitle" tabindex="-1">끝말잇기 점프 월드</h2>
@@ -299,7 +310,7 @@ html.keyboard-open .shell{
         <p id="jumpStatus" role="status">일반 단어 +5점 · 한방 단어 +10점</p>
       </div>
       <div class="jump-controls">
-        <button id="jumpBack" class="flat" type="button">게임 종류 다시 고르기</button>
+        <button id="jumpBack" class="flat" type="button">난이도 다시 고르기</button>
         <button id="jumpRestart" class="flat" type="button">처음부터</button>
       </div>
     </section>
@@ -538,9 +549,9 @@ WordNet was used to help with the initial POS assignment:
       </li>
     </ul>
     <ul id="jumpShopItems" class="shop-items" hidden>
-      <li class="shop-item jump-shop-item"><div><strong>1단 점프 신발</strong><small>한 번에 섬 2칸 이동</small></div><button class="pixel" type="button" data-shoe-purchase="1"></button></li>
-      <li class="shop-item jump-shop-item"><div><strong>2단 점프 신발</strong><small>한 번에 섬 3칸 이동</small></div><button class="pixel" type="button" data-shoe-purchase="2"></button></li>
-      <li class="shop-item jump-shop-item"><div><strong>3단 점프 신발</strong><small>한 번에 섬 4칸 이동</small></div><button class="pixel" type="button" data-shoe-purchase="3"></button></li>
+      <li class="shop-item jump-shop-item"><canvas data-jump-shoe-icon="1" width="16" height="16" aria-hidden="true"></canvas><div><strong>1단 점프 신발</strong><small>한 번에 섬 2칸 이동</small></div><button class="pixel" type="button" data-shoe-purchase="1"></button></li>
+      <li class="shop-item jump-shop-item"><canvas data-jump-shoe-icon="2" width="16" height="16" aria-hidden="true"></canvas><div><strong>2단 점프 신발</strong><small>한 번에 섬 3칸 이동</small></div><button class="pixel" type="button" data-shoe-purchase="2"></button></li>
+      <li class="shop-item jump-shop-item"><canvas data-jump-shoe-icon="3" width="16" height="16" aria-hidden="true"></canvas><div><strong>3단 점프 신발</strong><small>한 번에 섬 4칸 이동</small></div><button class="pixel" type="button" data-shoe-purchase="3"></button></li>
     </ul>
     <p id="shopStatus" role="status"></p>
   </dialog>
@@ -16821,6 +16832,11 @@ const items = {
 };
 const maxGearTier = 3;
 const jumpShoePrices = {1:4,2:8,3:12};
+const jumpShoeColors = {
+  1:{A:"#392631",B:"#b87542",C:"#f5c27e"},
+  2:{A:"#103b46",B:"#2799a0",C:"#78eed9"},
+  3:{A:"#65402c",B:"#d99433",C:"#ffe37c"}
+};
 
 function upgradeCost(item, tier) {
   return item.price * tier / 2;
@@ -16861,7 +16877,7 @@ function showWallet() {
     (next ? " · " + (next.wins-wallet.wins) + "승 더 하면 " + next.name : "");
   const formatted = wallet.gems.toLocaleString("ko-KR");
   $("gemCount").textContent = $("shopGems").textContent = formatted;
-  const shoppingForShoes = !$("jumpMenu").hidden;
+  const shoppingForShoes = !$("jumpMenu").hidden || !$("jumpPicker").hidden;
   const shopName = shoppingForShoes ? "점프 신발 상점" : "아이템 상점";
   $("gemShopButton").setAttribute("aria-label", shopName + ", 보석 " + formatted + "개");
   $("shopTitle").textContent = shopName;
@@ -16873,7 +16889,7 @@ function showWallet() {
     const owned = wallet.ownedShoes.includes(tier);
     const equipped = wallet.jumpShoe === tier;
     const label = equipped ? "장착 중" : owned ? "장착" : "보석 " + jumpShoePrices[tier] + "개로 구매";
-    button.textContent = label;
+    button.textContent = equipped || owned ? label : jumpShoePrices[tier] + "💎 구매";
     button.setAttribute("aria-label", tier + "단 점프 신발 " + label);
     button.disabled = equipped || (!owned && wallet.gems < jumpShoePrices[tier]);
   }
@@ -16902,6 +16918,7 @@ function showWallet() {
   }
   showItemSkills();
   showGearRemaining();
+  drawJumpAvatar();
 }
 
 window.addEventListener("storage", event => {
@@ -17278,8 +17295,9 @@ function chooseOrder(level = null) {
 function showGameMenu(mode) {
   const battle = mode === "battle";
   $("gamePicker").hidden = Boolean(mode);
-  $("jumpMenu").hidden = mode !== "jump";
-  $("gameScene").hidden = mode === "jump";
+  $("jumpPicker").hidden = mode !== "jump";
+  $("jumpMenu").hidden = mode !== "jump-play";
+  $("gameScene").hidden = mode === "jump-play";
   $("menu").hidden = !battle;
   $("heroTitle").textContent = battle ? "끝말잇기 배틀" : "끝말잇기";
   $("battleHeroCopy").hidden = !battle;
@@ -17293,7 +17311,15 @@ $("battleMode").addEventListener("click", () => {
 });
 $("jumpMode").addEventListener("click", () => {
   showGameMenu("jump");
-  startJump();
+  document.querySelector("[data-jump-level]").focus();
+});
+document.querySelectorAll("[data-jump-level]").forEach(button => button.addEventListener("click", () => {
+  showGameMenu("jump-play");
+  startJump(button.dataset.jumpLevel);
+}));
+$("jumpPickerBack").addEventListener("click", () => {
+  showGameMenu();
+  $("jumpMode").focus();
 });
 $("battleBack").addEventListener("click", () => {
   showGameMenu();
@@ -17302,8 +17328,8 @@ $("battleBack").addEventListener("click", () => {
 $("jumpBack").addEventListener("click", () => {
   jumpRun?.animations.forEach(animation => animation.cancel());
   jumpRun = null;
-  showGameMenu();
-  $("jumpMode").focus();
+  showGameMenu("jump");
+  document.querySelector("[data-jump-level]").focus();
 });
 
 const jumpStarters = ["비행기","사과","두부","참새","복숭아","화산","껍질","꽃밭","첫눈","바느질"];
@@ -17318,6 +17344,20 @@ function jumpHasReply(word, used) {
     .some(next => next !== word && next.length <= 20 && !used?.has(next)));
 }
 
+function jumpNextWord(word, used, level) {
+  const starts = allowedStarts(last(word),"ko");
+  const playable = candidate => candidate.length <= 20 && !used.has(candidate) && jumpHasReply(candidate,used);
+  const familiar = starts.flatMap(letter => dictionaries.ko.commonStarts.get(letter) || []).filter(playable);
+  const candidates = familiar.length ? familiar : starts.flatMap(letter => dictionaries.ko.starts.get(letter) || []).filter(playable);
+  const replies = candidate => allowedStarts(last(candidate),"ko")
+    .flatMap(letter => dictionaries.ko.commonStarts.get(letter) || [])
+    .filter(next => next !== candidate && !used.has(next)).length;
+  const ranked = candidates.map(candidate => ({candidate,count:replies(candidate)}))
+    .sort((a,b) => b.count - a.count);
+  const index = level === "hard" ? ranked.length-1 : level === "normal" ? Math.floor(ranked.length/2) : 0;
+  return ranked[index]?.candidate;
+}
+
 function showJumpTrack() {
   const starts = allowedStarts(last(jumpRun.word),"ko");
   $("jumpScore").value = jumpRun.score;
@@ -17327,17 +17367,21 @@ function showJumpTrack() {
   const tiles = Array.from({length:11}, (_, index) => {
     const tile = document.createElement("div");
     tile.className = index === 1 ? "jump-island jump-current" : "jump-island";
-    if (index === 0) tile.textContent = jumpRun.previous;
+    if (index === 0) {
+      tile.textContent = jumpRun.previous;
+      if (jumpRun.previous) tile.classList.add("jump-typed");
+    }
     if (index === 1) tile.textContent = jumpRun.word;
     return tile;
   });
   $("jumpTrack").replaceChildren(...tiles);
 }
 
-function startJump() {
+function startJump(level) {
   jumpRun?.animations.forEach(animation => animation.cancel());
-  const word = jumpStarters[0];
-  jumpRun = {score:0,position:0,word,previous:"",used:new Set([word]),jumping:false,animations:[]};
+  const word = level === "hard" ? "껍질" : level === "normal" ? "화산" : jumpStarters[0];
+  jumpRun = {level,score:0,position:0,word,previous:"",used:new Set([word]),jumping:false,animations:[]};
+  $("jumpTitle").textContent = "점프 월드 · " + levels[level];
   jumpComposing = false;
   $("jumpInput").value = "";
   $("jumpSubmit").disabled = false;
@@ -17358,6 +17402,16 @@ function jumpForward(word) {
   const track = $("jumpTrack");
   const target = track.children[1 + distance];
   target.textContent = word;
+  target.classList.add("jump-typed");
+  const used = new Set(run.used);
+  used.add(word);
+  const supplied = jumpNextWord(word,used,run.level);
+  const newChain = !supplied;
+  const starters = jumpStarters.filter(start => start !== word);
+  const nextWord = supplied || starters[Math.floor(Math.random()*starters.length)];
+  const nextIsland = track.children[2 + distance];
+  nextIsland.textContent = nextWord;
+  nextIsland.classList.add("jump-current");
   run.jumping = true;
   $("jumpSubmit").disabled = true;
   $("jumpInput").value = "";
@@ -17372,32 +17426,26 @@ function jumpForward(word) {
     const milestone = Math.floor(run.score / jumpRewardPoints);
     const gems = (milestone - previousMilestone) * jumpRewardGems;
     if (gems) changeWallet(current => {current.gems += gems;});
-    run.position += distance;
-    run.previous = distance === 1 ? run.word : "";
-    run.word = word;
-    run.used.add(word);
-    const newChain = !jumpHasReply(word,run.used);
-    if (newChain) {
-      const starters = jumpStarters.filter(start => start !== word);
-      run.word = starters[Math.floor(Math.random()*starters.length)];
-      run.used = new Set([run.word]);
-    }
+    run.position += distance + 1;
+    run.previous = word;
+    run.word = nextWord;
+    run.used = newChain ? new Set([nextWord]) : used.add(nextWord);
     run.jumping = false;
     run.animations = [];
     $("jumpSubmit").disabled = false;
     showJumpTrack();
     jumpMessage("‘" + word + "’ +" + points + "점" + (oneShot ? " · 한방 성공!" : "") +
       (gems ? " · 보석 +" + gems + "개!" : " · 다음 보석 " + (milestone+1)*jumpRewardPoints + "점") +
-      (newChain ? " 새 단어에서 다시 이어 가자." : ""));
+      (newChain ? " 새 시작 섬 ‘" + nextWord + "’." : " 다음 섬 ‘" + nextWord + "’."));
   };
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
     land();
     return;
   }
-  const travel = target.offsetLeft - track.children[1].offsetLeft;
-  const timing = {duration:280+distance*75,easing:"ease-in-out"};
+  const travel = nextIsland.offsetLeft - track.children[1].offsetLeft;
+  const timing = {duration:280+(distance+1)*75,easing:"ease-in-out"};
   const scroll = track.animate([{transform:"translateX(0)"},{transform:"translateX(-" + travel + "px)"}], timing);
-  const hops = Array.from({length:distance*2+1},(_,index) =>
+  const hops = Array.from({length:(distance+1)*2+1},(_,index) =>
     ({transform:index%2 ? "translateY(-30px)" : "translateY(0)"}));
   const leap = $("jumpAvatar").animate(hops,timing);
   run.animations = [scroll,leap];
@@ -17418,7 +17466,7 @@ $("jumpForm").addEventListener("submit", event => {
   if (!dictionaries.ko.words.has(word)) return jumpMessage("단어 목록에서 찾을 수 없어.",true);
   jumpForward(word);
 });
-$("jumpRestart").addEventListener("click", startJump);
+$("jumpRestart").addEventListener("click", () => startJump(jumpRun.level));
 
 function start(level, first) {
   clearTimeout(timer);
@@ -18137,9 +18185,7 @@ function showAvatar() {
   $("playerName").textContent = avatarProfile.name || "나";
   $("avatarButton").title = avatarProfile.name ? avatarProfile.name + " 꾸미기" : "내 캐릭터 꾸미기";
   paintAvatar(avatarStampContext,colors);
-  const jumpAvatar = $("jumpAvatar").getContext("2d");
-  jumpAvatar.clearRect(0,0,avatarWidth,avatarHeight);
-  jumpAvatar.drawImage(avatarStamp,0,0);
+  drawJumpAvatar();
   const icon = $("avatarIcon").getContext("2d");
   icon.clearRect(0,0,20,16);
   icon.imageSmoothingEnabled = false;
@@ -18147,6 +18193,26 @@ function showAvatar() {
     icon.drawImage(avatarStamp,0,0,20,12,0,2,20,12);
   } else {
     icon.drawImage(avatarStamp,3,0,14,16);
+  }
+}
+
+function drawJumpShoe(context,tier,x,y,scale = 1) {
+  const colors = jumpShoeColors[tier];
+  const rows = ["AAA...","ABC...","ABCAA.","ABBBAA","AAAAAA"];
+  rows.forEach((row,dy) => [...row].forEach((pixel,dx) => {
+    if (!colors[pixel]) return;
+    context.fillStyle = colors[pixel];
+    context.fillRect(x+dx*scale,y+dy*scale,scale,scale);
+  }));
+}
+
+function drawJumpAvatar() {
+  const jumpAvatar = $("jumpAvatar").getContext("2d");
+  jumpAvatar.clearRect(0,0,avatarWidth,avatarHeight);
+  jumpAvatar.drawImage(avatarStamp,0,0);
+  if (wallet.jumpShoe) {
+    drawJumpShoe(jumpAvatar,wallet.jumpShoe,3,18);
+    drawJumpShoe(jumpAvatar,wallet.jumpShoe,10,18);
   }
 }
 
@@ -18369,6 +18435,11 @@ function updateGearIcon(id, tier) {
   const context = icon.getContext("2d");
   context.clearRect(0,0,16,16);
   drawGear(context,id,x,y,1,tier);
+}
+for (const icon of document.querySelectorAll("[data-jump-shoe-icon]")) {
+  const context = icon.getContext("2d");
+  const tier = Number(icon.dataset.jumpShoeIcon);
+  drawJumpShoe(context,tier,2,3,2);
 }
 showWallet();
 
