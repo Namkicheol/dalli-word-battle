@@ -114,16 +114,17 @@ h2{margin:0 0 12px;font-size:1.27rem}
   --island-step:calc(var(--island-width) + var(--island-gap));--island-bottom:18px;
   position:relative;overflow:hidden;isolation:isolate;height:clamp(155px,30vw,230px);
   background:linear-gradient(#65b4e1,#a3dcf3 73%,#c0ebf0);border:2px solid #83aeb8}
-.jump-sky::before,.jump-sky::after{content:"";position:absolute;z-index:-1;width:60px;height:10px;background:#e9faff;
-  box-shadow:12px -8px #e9faff,-9px 5px #e9faff}
-.jump-sky::before{top:24px;left:14%}.jump-sky::after{top:33px;right:12%}
+#jumpTerrain{position:absolute;inset:0;z-index:-1;width:100%;height:100%;image-rendering:pixelated}
+.world-select{display:flex;gap:6px;align-items:center;flex-wrap:wrap;color:#d6eab3;font-size:.84rem}
+.world-select select{max-width:100%;min-height:34px;background:#233628;color:#eff9e7;border:1px solid #79a464;font:inherit;padding:4px}
+.jump-world-label{color:#d8edc6;font-weight:800;font-size:.8rem}
 .jump-track{position:absolute;display:flex;gap:var(--island-gap);bottom:var(--island-bottom);
   left:calc(23% - var(--island-width) / 2 - var(--island-step))}
 .jump-island{display:grid;place-items:center;flex:0 0 var(--island-width);width:var(--island-width);height:48px;
-  padding:2px 4px;background:#577c3b;color:#fffbed;
-  border:2px solid #293a2b;border-top:5px solid #aada64;box-shadow:inset 0 -7px #384f2f,0 6px #704c32,0 10px #49372b;
+  padding:2px 4px;background:var(--island-face,#577c3b);color:#fffbed;
+  border:2px solid #293a2b;border-top:5px solid var(--island-lip,#aada64);box-shadow:inset 0 -7px #0003,0 6px var(--island-earth,#704c32),0 10px var(--island-shadow,#49372b);
   font-size:clamp(.8rem,2.35vw,1.1rem);font-weight:900;line-height:1.2;text-align:center;overflow-wrap:anywhere}
-.jump-current{border-top-color:#f9e986;background:#416b48}
+.jump-current{border-top-color:#f9e986;background:var(--island-face,#416b48)}
 #jumpAvatar{position:absolute;z-index:2;left:23%;bottom:calc(var(--island-bottom) + 48px);width:42px;height:48px;
   margin-left:-21px;image-rendering:pixelated;pointer-events:none}
 #jumpForm{margin-top:8px}
@@ -295,8 +296,11 @@ html.keyboard-open .shell{
         <h2 id="jumpTitle" tabindex="-1">끝말잇기 점프 월드</h2>
         <button id="jumpEquipment" class="flat jump-equipment" type="button" aria-haspopup="dialog"></button>
         <span class="jump-score"><output id="jumpScore">0</output>점 <small id="jumpDistance">0칸 이동</small></span>
+        <span class="jump-world-label" id="jumpWorldLabel"></span>
+        <label id="jumpBackgroundControl" class="world-select" hidden>배경 선택 <select id="jumpBackgroundSelect"></select></label>
       </div>
       <div class="jump-sky" aria-hidden="true">
+        <canvas id="jumpTerrain" width="320" height="112"></canvas>
         <div id="jumpTrack" class="jump-track"></div>
         <canvas id="jumpAvatar" width="20" height="23"></canvas>
       </div>
@@ -334,6 +338,7 @@ html.keyboard-open .shell{
         <button id="orderBack" class="flat" type="button">난이도 다시 고르기</button>
       </div>
       <p class="hint" id="worldProgress"></p>
+      <label id="battleBackgroundControl" class="world-select" hidden>배경 선택 <select id="battleBackgroundSelect"></select></label>
       <p class="hint" id="rulesKo">앞 단어의 마지막 글자로 시작하는 두 글자 이상의 단어를 써. 두음법칙으로도 이을 수 있어. 예를 들면 요리 → 이불! 같은 단어는 한 번만 쓸 수 있고, 판을 시작하는 첫 단어로는 한방 단어를 쓸 수 없어.</p>
       <p class="hint" id="rulesEn" hidden>영어 단어의 마지막 알파벳으로 이어 봐. 예: <span lang="en">apple → elephant</span>. 두 글자 이상이어야 하고, 같은 단어는 한 번만 쓸 수 있어.</p>
       <p class="hint rotate-hint">아이패드를 가로로 돌리면 키보드를 쓰면서도 캐릭터를 볼 수 있어.</p>
@@ -521,7 +526,7 @@ WordNet was used to help with the initial POS assignment:
       <button id="closeShop" class="flat" type="button">닫기</button>
     </div>
     <p class="shop-balance">보석 <span id="shopGems">0</span>개</p>
-    <p id="battleShopHelp" class="source">강화하면 한 판에 최대 3회 쓸 수 있어. 장착한 아이템은 판이 끝나면 사라져.</p>
+    <p id="battleShopHelp" class="source">강화하면 최대 3회 쓸 수 있어. 남은 횟수는 다음 판에도 사용할 수 있어.</p>
     <ul id="battleShopItems" class="shop-items">
       <li class="shop-item">
         <canvas data-gear-icon="sword" width="16" height="16" aria-hidden="true"></canvas>
@@ -16816,6 +16821,15 @@ const worlds = [
 function worldIndex(wins) {
   return worlds.findLastIndex(world => wins >= world.wins);
 }
+const jumpStagePoints = 50;
+
+function jumpWorldIndex(score) {
+  return Math.min(worlds.length-1,Math.floor(score/jumpStagePoints));
+}
+
+function validBackground(value, unlocked) {
+  return unlocked && Number.isInteger(value) && value >= 0 && value < worlds.length ? value : null;
+}
 const computerOpeners = {
   ko:["사과","바다","나비","학교","나무"],
   en:["apple","tiger","dog","tree","garden"]
@@ -16850,14 +16864,20 @@ function readWallet() {
   try {
     const legacy = gemAmount(Number(localStorage.getItem(legacyGemKey)));
     const saved = JSON.parse(localStorage.getItem(walletKey));
-    if (!saved) return {gems:legacy, legacy, gear:{}, tiers:{}, wins:0, ownedShoes:[], shoeTiers:{}, shoeUses:{}, jumpShoe:0};
+    if (!saved) return {gems:legacy, legacy, gear:{}, tiers:{}, battleUses:{}, wins:0, ownedShoes:[], shoeTiers:{}, shoeUses:{}, jumpShoe:0,jumpBest:0,battleBackground:null,jumpBackground:null};
     const recorded = gemAmount(saved.legacy);
     const gear = {};
     const tiers = {};
+    const battleUses = {};
     for (const id of Object.keys(items)) {
       if (saved.gear?.[id] === "equipped" || saved.gear?.[id] === "owned") gear[id] = saved.gear[id];
       const tier = saved.tiers?.[id];
       if (gear[id] && Number.isInteger(tier) && tier >= 2 && tier <= maxGearTier) tiers[id] = tier;
+      if (gear[id]) {
+        const level = tiers[id] ?? 1;
+        const uses = saved.battleUses?.[id];
+        battleUses[id] = Number.isInteger(uses) && uses > 0 && uses <= level ? uses : level;
+      }
     }
     const ownedShoes = Array.isArray(saved.ownedShoes) ? [1,2,3].filter(tier => saved.ownedShoes.includes(tier)) : [];
     const shoeTiers = {};
@@ -16870,14 +16890,18 @@ function readWallet() {
       shoeUses[shoe] = Number.isInteger(uses) && uses > 0 && uses <= level ? uses : level;
     }
     const jumpShoe = ownedShoes.includes(saved.jumpShoe) ? saved.jumpShoe : 0;
+    const wins = gemAmount(saved.wins);
+    const jumpBest = gemAmount(saved.jumpBest);
+    const battleBackground = validBackground(saved.battleBackground,worldIndex(wins) === worlds.length-1);
+    const jumpBackground = validBackground(saved.jumpBackground,jumpWorldIndex(jumpBest) === worlds.length-1);
     return {gems:gemAmount(saved.gems) + Math.max(0, legacy-recorded), legacy:Math.max(legacy,recorded),
-      gear, tiers, wins:gemAmount(saved.wins), ownedShoes, shoeTiers, shoeUses, jumpShoe};
+      gear, tiers, battleUses, wins, ownedShoes, shoeTiers, shoeUses, jumpShoe,jumpBest,battleBackground,jumpBackground};
   } catch {
     return null;
   }
 }
 
-let wallet = readWallet() ?? {gems:0, legacy:0, gear:{}, tiers:{}, wins:0, ownedShoes:[], shoeTiers:{}, shoeUses:{}, jumpShoe:0};
+let wallet = readWallet() ?? {gems:0, legacy:0, gear:{}, tiers:{}, battleUses:{}, wins:0, ownedShoes:[], shoeTiers:{}, shoeUses:{}, jumpShoe:0,jumpBest:0,battleBackground:null,jumpBackground:null};
 let round;
 function showWallet() {
   const stage = worldIndex(wallet.wins);
@@ -16916,15 +16940,14 @@ function showWallet() {
   for (const [id,item] of Object.entries(items)) {
     const state = wallet.gear[id];
     const inUse = gearInPlay(id);
-    const tier = round?.gear[id]?.tier ?? wallet.tiers[id] ?? 1;
+    const tier = wallet.tiers[id] ?? 1;
     const button = $(id+"Action");
     const label = inUse ? "사용 중" : state === "equipped" ? "해제" : state === "owned" ? "장착" : "구매";
     button.textContent = label;
     button.disabled = inUse || (!state && wallet.gems < item.price);
     button.dataset.action = inUse ? "" : state === "equipped" ? "unequip" : state === "owned" ? "equip" : "buy";
     button.setAttribute("aria-label", item.name + " " + label + (button.dataset.action === "buy" ? ", 보석 " + item.price + "개" : ""));
-    const caption = inUse ? "이번 판 · 남은 횟수 " + gearUses(id) + "회"
-      : state ? (state === "equipped" ? "다음 판 장착" : "보유 중") + " · " + tier + "회"
+    const caption = state ? (state === "equipped" ? "장착" : "보유 중") + " · " + wallet.battleUses[id] + "/" + tier + "회"
         : "보석 " + item.price + "개 · 1회";
     $(id+"State").textContent = caption;
     const upgrade = $(id+"Upgrade");
@@ -16939,13 +16962,14 @@ function showWallet() {
   showItemSkills();
   showGearRemaining();
   drawJumpAvatar();
+  showBackgroundOptions();
 }
 
 window.addEventListener("storage", event => {
   if (event.key === walletKey || event.key === legacyGemKey || event.key === null) {
     wallet = readWallet() ?? wallet;
     showWallet();
-    if (!round) paintTerrain(worldIndex(wallet.wins));
+    if (!round) paintTerrain(battleBackgroundIndex());
   }
 });
 
@@ -16955,7 +16979,7 @@ function changeWallet(change) {
     change(wallet);
     try { localStorage.setItem(walletKey, JSON.stringify(wallet)); } catch {}
     showWallet();
-    if (!round) paintTerrain(worldIndex(wallet.wins));
+    if (!round) paintTerrain(battleBackgroundIndex());
   };
   if (navigator.locks) navigator.locks.request(legacyGemKey, update).catch(update);
   else update();
@@ -16969,18 +16993,18 @@ function recordWin(amount) {
     current.wins += 1;
     const after = worldIndex(current.wins);
     if (round === match && after > before) {
-      $("worldUnlock").textContent = "새 스테이지 해금 · " + worlds[after].name;
+      $("worldUnlock").textContent = "새 스테이지 해금 · " + worlds[after].name + (after === worlds.length-1 ? " · 배경 선택 가능!" : "");
       $("worldUnlock").hidden = false;
     }
   });
 }
 
 function gearInPlay(id) {
-  return Boolean(round?.gear[id]);
+  return Boolean(round && round.state !== "finished" && wallet.gear[id] === "equipped");
 }
 
 function gearUses(id) {
-  return round?.gear[id]?.left ?? 0;
+  return gearInPlay(id) ? wallet.battleUses[id] ?? 0 : 0;
 }
 
 function showGearRemaining() {
@@ -16990,28 +17014,27 @@ function showGearRemaining() {
   $("gearRemaining").textContent = labels.length ? "남은 아이템 · " + labels.join(" · ") : "";
 }
 
-function activateGear(current, id) {
-  const tier = current.tiers[id] ?? 1;
-  round.gear[id] = {tier,left:tier};
-  delete current.gear[id];
-  delete current.tiers[id];
-}
-
-function equipItem(current, id) {
-  if (round && round.state !== "finished") {
-    activateGear(current, id);
-  } else {
-    current.gear[id] = "equipped";
-  }
-}
-
-// Reserve the equipped items for this match before another tab can reuse them.
-function reserveGear(match) {
+function spendBattleGear(id, after) {
+  const match = round;
+  if (!match || match.skillPending) return;
+  match.skillPending = true;
+  setLocks(true);
   changeWallet(current => {
     if (round !== match || match.state === "finished") return;
-    for (const id of Object.keys(items)) {
-      if (current.gear[id] === "equipped") activateGear(current, id);
+    const spent = current.gear[id] === "equipped" && current.battleUses[id] > 0;
+    if (spent) {
+      current.battleUses[id] -= 1;
+      if (current.battleUses[id] === 0) {
+        delete current.gear[id];
+        delete current.tiers[id];
+        delete current.battleUses[id];
+      }
     }
+    queueMicrotask(() => {
+      if (round !== match || match.state === "finished") return;
+      match.skillPending = false;
+      after(spent);
+    });
   });
 }
 
@@ -17064,10 +17087,11 @@ document.querySelectorAll("[data-item]").forEach(button => {
       const state = current.gear[id];
       if (action === "buy" && !state && current.gems >= item.price) {
         current.gems -= item.price;
-        equipItem(current, id);
+        current.gear[id] = "equipped";
+        current.battleUses[id] = 1;
         $("shopStatus").textContent = item.name + " 아이템을 사서 장착했어.";
       } else if (action === "equip" && state === "owned") {
-        equipItem(current, id);
+        current.gear[id] = "equipped";
         $("shopStatus").textContent = item.name + " 아이템을 장착했어.";
       } else if (action === "unequip" && state === "equipped") {
         current.gear[id] = "owned";
@@ -17078,7 +17102,8 @@ document.querySelectorAll("[data-item]").forEach(button => {
         if (tier >= maxGearTier || tier !== Number(displayedTier) || current.gems < cost) return;
         current.gems -= cost;
         current.tiers[id] = tier+1;
-        $("shopStatus").textContent = item.name + " 강화 완료! 한 판에 " + (tier+1) + "회 쓸 수 있어.";
+        current.battleUses[id] += 1;
+        $("shopStatus").textContent = item.name + " 강화 완료! 최대 " + (tier+1) + "회 쓸 수 있어.";
       }
     });
   });
@@ -17311,7 +17336,7 @@ function showMatch(active) {
   $("duel").hidden = !active;
   $("menu").hidden = active;
   $("match").hidden = !active;
-  paintTerrain(active ? round.world : worldIndex(wallet.wins));
+  paintTerrain(active ? round.background : battleBackgroundIndex());
   document.querySelector(".scene").classList.toggle("in-match", active);
   cancelAnimationFrame(arenaFrame);
   arenaFrame = 0;
@@ -17409,6 +17434,51 @@ function showJumpTrack() {
     return tile;
   });
   $("jumpTrack").replaceChildren(...tiles);
+  showJumpBackground();
+}
+
+function battleBackgroundIndex() {
+  return wallet.battleBackground ?? worldIndex(wallet.wins);
+}
+
+function showJumpBackground() {
+  if (!jumpRun) return;
+  const unlocked = jumpWorldIndex(jumpRun.score);
+  const stage = wallet.jumpBackground ?? unlocked;
+  const world = worlds[stage];
+  $("jumpWorldLabel").textContent = world.name +
+    (wallet.jumpBackground === null && unlocked < worlds.length-1 ? " · 다음 " + (unlocked+1)*jumpStagePoints + "점" : "");
+  const terrain = $("jumpTerrain");
+  if (terrain.dataset.stage === String(stage)) return;
+  terrain.dataset.stage = stage;
+  paintTerrain(stage,terrain.getContext("2d"));
+  const sky = terrain.parentElement;
+  sky.style.setProperty("--island-face", world.floor[0]);
+  sky.style.setProperty("--island-lip", world.floor[2]);
+  sky.style.setProperty("--island-earth", world.floor[0]);
+  sky.style.setProperty("--island-shadow", world.floor[4]);
+}
+
+function showBackgroundOptions() {
+  const battleUnlocked = worldIndex(wallet.wins) === worlds.length-1;
+  const jumpUnlocked = jumpWorldIndex(wallet.jumpBest) === worlds.length-1;
+  $("battleBackgroundControl").hidden = !battleUnlocked;
+  $("jumpBackgroundControl").hidden = !jumpUnlocked;
+  $("battleBackgroundSelect").value = wallet.battleBackground ?? "auto";
+  $("jumpBackgroundSelect").value = wallet.jumpBackground ?? "auto";
+  showJumpBackground();
+}
+
+for (const mode of ["battle","jump"]) {
+  const selector = $(mode + "BackgroundSelect");
+  selector.append(new Option("자동 진행","auto"),...worlds.map((world,index) => new Option(world.name,index)));
+  selector.addEventListener("change", () => {
+    const value = selector.value === "auto" ? null : Number(selector.value);
+    changeWallet(current => {
+      const unlocked = mode === "battle" ? worldIndex(current.wins) : jumpWorldIndex(current.jumpBest);
+      current[mode + "Background"] = validBackground(value,unlocked === worlds.length-1);
+    });
+  });
 }
 
 function startJump(level) {
@@ -17479,7 +17549,11 @@ function animateJump(word,run,distance) {
     run.score += points;
     const milestone = Math.floor(run.score / jumpRewardPoints);
     const gems = (milestone - previousMilestone) * jumpRewardGems;
-    if (gems) changeWallet(current => {current.gems += gems;});
+    const score = run.score;
+    if (gems || score > wallet.jumpBest) changeWallet(current => {
+      current.gems += gems;
+      current.jumpBest = Math.max(current.jumpBest,score);
+    });
     run.position += distance + 1;
     run.previous = word;
     run.word = nextWord;
@@ -17529,8 +17603,7 @@ function start(level, first) {
   ({words:lexicon, starts:starting, commonStarts:familiarStarting} = dictionaries[selectedLanguage]);
   wallet = readWallet() ?? wallet;
   const world = worldIndex(wallet.wins);
-  round = {language:selectedLanguage, speak:false, level, first, world, challenge:baseChallenge[level]+world, used:new Set(), usedStarts:new Map(), previous:"", lastSpeaker:null, state:"player", count:0, attack:null, feedback:null, winner:null, cut:"", gear:{}};
-  reserveGear(round);
+  round = {language:selectedLanguage, speak:false, level, first, world, background:battleBackgroundIndex(), challenge:baseChallenge[level]+world, used:new Set(), usedStarts:new Map(), previous:"", lastSpeaker:null, state:"player", count:0, attack:null, feedback:null, winner:null, cut:"", skillPending:false};
   composing = false;
   showMatch(true);
   $("mode").textContent = (round.language === "en" ? "English · " : "난이도 ") + levels[level] + " · " + worlds[world].name;
@@ -17553,6 +17626,7 @@ function start(level, first) {
     status("컴퓨터가 먼저 ‘" + word + "’라고 했어.");
   }
   setLocks(false);
+  showWallet();
   $("word").focus();
 }
 
@@ -17591,7 +17665,6 @@ function finish(won, blocked = false, defense = "") {
   clearTimeout(timer);
   stopVoice();
   round.state = "finished";
-  round.gear = {};
   showWallet();
   round.winner = won ? "player" : "cpu";
   round.finishTime = performance.now();
@@ -17634,7 +17707,7 @@ function swordWord(piece = round.cut) {
 
 function canUseSword() {
   return gearUses("sword") > 0 && round.state === "player" &&
-    round.lastSpeaker === "cpu" && swordWord().length >= 2;
+    !round.skillPending && round.lastSpeaker === "cpu" && swordWord().length >= 2;
 }
 
 function showItemSkills() {
@@ -17648,25 +17721,27 @@ function showItemSkills() {
 }
 
 function canUseArmor() {
-  return gearUses("armor") > 0 && round.state === "player" && Boolean(round.previous);
+  return gearUses("armor") > 0 && round.state === "player" && !round.skillPending && Boolean(round.previous);
 }
 
 $("armorSkill").addEventListener("click", () => {
   if (!canUseArmor()) return;
   const letter = chainLetter();
-  let word = round.armorHints.get(letter);
+  const shown = round.armorHints.get(letter) || [];
+  const isOneShot = candidate => candidate.length <= $("word").maxLength && !shown.includes(candidate) && replyCount(candidate) === 0;
+  const word = familiarOptions(letter).find(isOneShot) || available(letter).find(isOneShot);
   if (!word) {
-    const isOneShot = candidate => candidate.length <= $("word").maxLength && replyCount(candidate) === 0;
-    word = familiarOptions(letter).find(isOneShot) || available(letter).find(isOneShot);
-    if (!word) {
-      status("지금 이을 수 있는 한방 단어가 없어.");
-      return;
-    }
-    round.armorHints.set(letter, word);
-    round.gear.armor.left -= 1;
-    showWallet();
+    status(shown.length ? "갑옷 한방 힌트 · ‘" + shown.join("’, ‘") + "’ · 다른 한방 단어가 없어."
+      : "지금 이을 수 있는 한방 단어가 없어.");
+    return;
   }
-  status("갑옷 한방 힌트 · ‘" + word + "’");
+  spendBattleGear("armor", spent => {
+    setLocks(false);
+    if (!spent) return status("갑옷을 다시 장착해 줘.");
+    shown.push(word);
+    round.armorHints.set(letter,shown);
+    status("갑옷 한방 힌트 · ‘" + shown.join("’, ‘") + "’");
+  });
 });
 
 function cutParts(word) {
@@ -17699,21 +17774,27 @@ $("cancelCut").addEventListener("click", () => $("swordCut").close());
 document.querySelectorAll("[data-cut]").forEach(button => {
   button.addEventListener("click", () => {
     if (!canUseSword()) return;
-    round.cut = cutParts(swordWord())[Number(button.dataset.cut)];
-    round.gear.sword.left -= 1;
+    const part = cutParts(swordWord())[Number(button.dataset.cut)];
     $("swordCut").close();
-    playSound("flight", .35);
-    const letter = chainLetter();
-    const blocked = !available(letter).length;
-    if (blocked && !(canUseSword() && canContinueAfterCut(swordWord(), gearUses("sword")))) {
-      return finish(false, true);
-    }
-    showPrompt(letter);
-    showWallet();
-    status(blocked ? "⚔ 지금 조각에는 이을 단어가 없어. 검으로 한 번 더 잘라 봐."
-      : "⚔ 선택한 조각 ‘" + round.cut + "’ · 다음 글자 " + firstLetterText(letter));
-    $("word").value = "";
-    $("word").focus();
+    spendBattleGear("sword", spent => {
+      if (!spent) {
+        setLocks(false);
+        return status("검을 다시 장착해 줘.");
+      }
+      round.cut = part;
+      playSound("flight", .35);
+      const letter = chainLetter();
+      const blocked = !available(letter).length;
+      if (blocked && !(canUseSword() && canContinueAfterCut(swordWord(), gearUses("sword")))) {
+        return finish(false, true);
+      }
+      showPrompt(letter);
+      setLocks(false);
+      status(blocked ? "⚔ 지금 조각에는 이을 단어가 없어. 검으로 한 번 더 잘라 봐."
+        : "⚔ 선택한 조각 ‘" + round.cut + "’ · 다음 글자 " + firstLetterText(letter));
+      $("word").value = "";
+      $("word").focus();
+    });
   });
 });
 
@@ -17815,7 +17896,7 @@ $("word").addEventListener("compositionend", () => { composing = false; });
 
 $("turn").addEventListener("submit", event => {
   event.preventDefault();
-  if (!round || round.state !== "player" || composing) return;
+  if (!round || round.state !== "player" || composing || round.skillPending) return;
   $("word").focus();
   Promise.resolve(primeSound()).catch(() => {});
   stopVoice();
@@ -17845,25 +17926,25 @@ $("turn").addEventListener("submit", event => {
 
   timer = setTimeout(() => {
     const letter = last(word);
-    let answer = cpuAnswer(letter);
-    let defense = "";
+    const answer = cpuAnswer(letter);
+    const completeTurn = (reply,defense = "") => {
+      if (!reply) return finish(true, false, defense);
+      addWord(reply, "cpu");
+      speakAnswer(reply);
+      round.state = "player";
+      const blocked = !available(last(reply)).length;
+      const rescue = blocked && canUseSword() && canContinueAfterCut(reply, gearUses("sword"));
+      if (blocked && !rescue) return finish(false, true);
+      showPrompt(last(reply));
+      status(blocked ? "⚔ 검 기술로 단어를 자르면 이어 갈 수 있어."
+        : (defense ? defense + " 덕분에 한방 단어를 막았어! " : "") + "컴퓨터 답은 ‘" + reply + "’. 네 차례야!");
+      setLocks(false);
+    };
     if (gearUses("shield") > 0 && answer && replyCount(answer) === 0) {
-      round.gear.shield.left -= 1;
-      defense = items.shield.name;
-      answer = cpuAnswer(letter, false);
-      showWallet();
+      spendBattleGear("shield", spent => spent ? completeTurn(cpuAnswer(letter, false),items.shield.name) : completeTurn(answer));
+    } else {
+      completeTurn(answer);
     }
-    if (!answer) return finish(true, false, defense);
-    addWord(answer, "cpu");
-    speakAnswer(answer);
-    round.state = "player";
-    const blocked = !available(last(answer)).length;
-    const rescue = blocked && canUseSword() && canContinueAfterCut(answer, gearUses("sword"));
-    if (blocked && !rescue) return finish(false, true);
-    showPrompt(last(answer));
-    status(blocked ? "⚔ 검 기술로 단어를 자르면 이어 갈 수 있어."
-      : (defense ? defense + " 덕분에 한방 단어를 막았어! " : "") + "컴퓨터 답은 ‘" + answer + "’. 네 차례야!");
-    setLocks(false);
   }, 420);
 });
 
@@ -17920,13 +18001,13 @@ $("back").addEventListener("click", () => {
 });
 
 const sky = $("terrain").getContext("2d");
-function block(x,y,w,h,color) {
-  sky.fillStyle = color;
-  sky.fillRect(x,y,w,h);
-}
-function paintTerrain(stage) {
+function paintTerrain(stage,context = sky) {
+  function block(x,y,w,h,color) {
+    context.fillStyle = color;
+    context.fillRect(x,y,w,h);
+  }
   if (stage > 2) {
-    drawNewTerrain(worlds[stage].sprite);
+    drawNewTerrain(worlds[stage].sprite,block);
     return;
   }
   if (stage === 0) {
@@ -17996,7 +18077,7 @@ function paintTerrain(stage) {
   }
 }
 
-function drawNewTerrain(sprite) {
+function drawNewTerrain(sprite,block) {
   if (sprite === "wolf") {
     block(0,0,320,112,"#a8d8ef");
     block(248,12,22,22,"#f8faff");
@@ -18088,7 +18169,7 @@ function drawNewTerrain(sprite) {
     block(x+21,y-11,9,5,"#64d4e0");
   }
 }
-paintTerrain(worldIndex(wallet.wins));
+paintTerrain(battleBackgroundIndex());
 
 const arena = $("fighters");
 const pixel = arena.getContext("2d");
@@ -18519,7 +18600,7 @@ function cube(x, y, width, height, face, side, top) {
 }
 
 function fighter(x, foot, facing, sprite, action, happy = false) {
-  const floor = worlds[round.world].floor;
+  const floor = worlds[round.background].floor;
   fill(x-20, 96, 40, 5, floor[4]);
   fill(x-16, 95, 32, 7, floor[1]);
   pixel.save();
@@ -18550,7 +18631,7 @@ function fighter(x, foot, facing, sprite, action, happy = false) {
     for (const id of ["armor","shield","sword"]) {
       if (!gearInPlay(id)) continue;
       const [x,y] = gearArt[id].position;
-      drawGear(pixel,id,x*size,y*size,size,round.gear[id].tier);
+      drawGear(pixel,id,x*size,y*size,size,wallet.tiers[id] ?? 1);
     }
   }
   if (happy && !customPlayer) {
@@ -18606,7 +18687,7 @@ function drawArena(now) {
   const right = Math.round(width * .75);
   const world = worlds[round.world];
   const monster = sprites[world.sprite];
-  const floor = world.floor;
+  const floor = worlds[round.background].floor;
   fill(0,96,width,32,floor[0]);
   fill(0,94,width,5,floor[1]);
   fill(0,93,width,2,floor[2]);
