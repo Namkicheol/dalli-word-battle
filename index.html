@@ -549,9 +549,9 @@ WordNet was used to help with the initial POS assignment:
       </li>
     </ul>
     <ul id="jumpShopItems" class="shop-items" hidden>
-      <li class="shop-item jump-shop-item"><canvas data-jump-shoe-icon="1" width="16" height="16" aria-hidden="true"></canvas><div><strong>1단 점프 신발</strong><small>한 번에 섬 2칸 이동</small></div><button class="pixel" type="button" data-shoe-purchase="1"></button></li>
-      <li class="shop-item jump-shop-item"><canvas data-jump-shoe-icon="2" width="16" height="16" aria-hidden="true"></canvas><div><strong>2단 점프 신발</strong><small>한 번에 섬 3칸 이동</small></div><button class="pixel" type="button" data-shoe-purchase="2"></button></li>
-      <li class="shop-item jump-shop-item"><canvas data-jump-shoe-icon="3" width="16" height="16" aria-hidden="true"></canvas><div><strong>3단 점프 신발</strong><small>한 번에 섬 4칸 이동</small></div><button class="pixel" type="button" data-shoe-purchase="3"></button></li>
+      <li class="shop-item jump-shop-item"><canvas data-jump-shoe-icon="1" width="16" height="16" aria-hidden="true"></canvas><div><strong>1단 점프 신발</strong><small>한 번에 섬 2칸 이동</small><small data-shoe-state="1"></small></div><div class="shop-controls"><button class="pixel" type="button" data-shoe-purchase="1"></button><button class="flat gear-upgrade" type="button" data-shoe-upgrade="1" hidden></button></div></li>
+      <li class="shop-item jump-shop-item"><canvas data-jump-shoe-icon="2" width="16" height="16" aria-hidden="true"></canvas><div><strong>2단 점프 신발</strong><small>한 번에 섬 3칸 이동</small><small data-shoe-state="2"></small></div><div class="shop-controls"><button class="pixel" type="button" data-shoe-purchase="2"></button><button class="flat gear-upgrade" type="button" data-shoe-upgrade="2" hidden></button></div></li>
+      <li class="shop-item jump-shop-item"><canvas data-jump-shoe-icon="3" width="16" height="16" aria-hidden="true"></canvas><div><strong>3단 점프 신발</strong><small>한 번에 섬 4칸 이동</small><small data-shoe-state="3"></small></div><div class="shop-controls"><button class="pixel" type="button" data-shoe-purchase="3"></button><button class="flat gear-upgrade" type="button" data-shoe-upgrade="3" hidden></button></div></li>
     </ul>
     <p id="shopStatus" role="status"></p>
   </dialog>
@@ -16850,7 +16850,7 @@ function readWallet() {
   try {
     const legacy = gemAmount(Number(localStorage.getItem(legacyGemKey)));
     const saved = JSON.parse(localStorage.getItem(walletKey));
-    if (!saved) return {gems:legacy, legacy, gear:{}, tiers:{}, wins:0, ownedShoes:[], jumpShoe:0};
+    if (!saved) return {gems:legacy, legacy, gear:{}, tiers:{}, wins:0, ownedShoes:[], shoeTiers:{}, shoeUses:{}, jumpShoe:0};
     const recorded = gemAmount(saved.legacy);
     const gear = {};
     const tiers = {};
@@ -16860,15 +16860,24 @@ function readWallet() {
       if (gear[id] && Number.isInteger(tier) && tier >= 2 && tier <= maxGearTier) tiers[id] = tier;
     }
     const ownedShoes = Array.isArray(saved.ownedShoes) ? [1,2,3].filter(tier => saved.ownedShoes.includes(tier)) : [];
+    const shoeTiers = {};
+    const shoeUses = {};
+    for (const shoe of ownedShoes) {
+      const tier = saved.shoeTiers?.[shoe];
+      const level = Number.isInteger(tier) && tier >= 1 && tier <= maxGearTier ? tier : 1;
+      const uses = saved.shoeUses?.[shoe];
+      shoeTiers[shoe] = level;
+      shoeUses[shoe] = Number.isInteger(uses) && uses > 0 && uses <= level ? uses : level;
+    }
     const jumpShoe = ownedShoes.includes(saved.jumpShoe) ? saved.jumpShoe : 0;
     return {gems:gemAmount(saved.gems) + Math.max(0, legacy-recorded), legacy:Math.max(legacy,recorded),
-      gear, tiers, wins:gemAmount(saved.wins), ownedShoes, jumpShoe};
+      gear, tiers, wins:gemAmount(saved.wins), ownedShoes, shoeTiers, shoeUses, jumpShoe};
   } catch {
     return null;
   }
 }
 
-let wallet = readWallet() ?? {gems:0, legacy:0, gear:{}, tiers:{}, wins:0, ownedShoes:[], jumpShoe:0};
+let wallet = readWallet() ?? {gems:0, legacy:0, gear:{}, tiers:{}, wins:0, ownedShoes:[], shoeTiers:{}, shoeUses:{}, jumpShoe:0};
 let round;
 function showWallet() {
   const stage = worldIndex(wallet.wins);
@@ -16883,7 +16892,7 @@ function showWallet() {
   $("shopTitle").textContent = shopName;
   $("battleShopHelp").hidden = $("battleShopItems").hidden = shoppingForShoes;
   $("jumpShopItems").hidden = !shoppingForShoes;
-  $("jumpEquipment").textContent = wallet.jumpShoe ? wallet.jumpShoe + "단 점프 신발 · 상점" : "점프 신발 상점";
+  $("jumpEquipment").textContent = wallet.jumpShoe ? wallet.jumpShoe + "단 신발 · " + wallet.shoeUses[wallet.jumpShoe] + "회" : "점프 신발 상점";
   for (const button of $("jumpShopItems").querySelectorAll("[data-shoe-purchase]")) {
     const tier = Number(button.dataset.shoePurchase);
     const owned = wallet.ownedShoes.includes(tier);
@@ -16892,6 +16901,17 @@ function showWallet() {
     button.textContent = equipped || owned ? label : jumpShoePrices[tier] + "💎 구매";
     button.setAttribute("aria-label", tier + "단 점프 신발 " + label);
     button.disabled = equipped || (!owned && wallet.gems < jumpShoePrices[tier]);
+    const level = wallet.shoeTiers[tier] ?? 1;
+    document.querySelector('[data-shoe-state="' + tier + '"]').textContent =
+      owned ? "남은 횟수 " + wallet.shoeUses[tier] + "/" + level + "회" : "기본 1회 사용";
+    const upgrade = document.querySelector('[data-shoe-upgrade="' + tier + '"]');
+    const cost = upgradeCost({price:jumpShoePrices[tier]},level);
+    upgrade.hidden = !owned || level === maxGearTier;
+    upgrade.disabled = wallet.gems < cost;
+    upgrade.dataset.level = level;
+    upgrade.textContent = (level+1) + "회 강화 · " + cost + "💎";
+    upgrade.setAttribute("aria-label", tier + "단 신발 " + (level+1) + "회로 강화, 보석 " + cost + "개");
+    button.closest(".shop-item").dataset.tier = level;
   }
   for (const [id,item] of Object.entries(items)) {
     const state = wallet.gear[id];
@@ -17007,15 +17027,29 @@ $("gemShopButton").addEventListener("click", () => {
 $("closeShop").addEventListener("click", () => $("shop").close());
 $("jumpEquipment").addEventListener("click", () => $("gemShopButton").click());
 $("jumpShopItems").addEventListener("click", event => {
-  const button = event.target.closest("[data-shoe-purchase]");
+  const button = event.target.closest("[data-shoe-purchase],[data-shoe-upgrade]");
   if (!button) return;
-  const tier = Number(button.dataset.shoePurchase);
+  const upgrading = button.hasAttribute("data-shoe-upgrade");
+  const tier = Number(upgrading ? button.dataset.shoeUpgrade : button.dataset.shoePurchase);
+  const displayedLevel = Number(button.dataset.level);
   changeWallet(current => {
+    if (upgrading) {
+      const level = current.shoeTiers[tier] ?? 1;
+      const cost = upgradeCost({price:jumpShoePrices[tier]},level);
+      if (!current.ownedShoes.includes(tier) || level !== displayedLevel || level >= maxGearTier || current.gems < cost) return;
+      current.gems -= cost;
+      current.shoeTiers[tier] = level+1;
+      current.shoeUses[tier] += 1;
+      $("shopStatus").textContent = tier + "단 점프 신발을 " + (level+1) + "회용으로 강화했어!";
+      return;
+    }
     if (!current.ownedShoes.includes(tier)) {
       const cost = jumpShoePrices[tier];
       if (current.gems < cost) return;
       current.gems -= cost;
       current.ownedShoes.push(tier);
+      current.shoeTiers[tier] = 1;
+      current.shoeUses[tier] = 1;
     }
     current.jumpShoe = tier;
     $("shopStatus").textContent = tier + "단 점프 신발을 장착했어.";
@@ -17388,6 +17422,7 @@ function startJump(level) {
   $("jumpStatus").textContent = "일반 단어 +5점 · 한방 단어 +10점 · " + jumpRewardPoints + "점마다 보석 +" + jumpRewardGems + "개";
   $("jumpStatus").dataset.miss = "false";
   showJumpTrack();
+  drawJumpAvatar();
   $("jumpTitle").focus();
 }
 
@@ -17398,7 +17433,29 @@ function jumpMessage(message, miss = false) {
 
 function jumpForward(word) {
   const run = jumpRun;
-  const distance = 1 + wallet.jumpShoe;
+  run.jumping = true;
+  $("jumpSubmit").disabled = true;
+  $("jumpInput").value = "";
+  changeWallet(current => {
+    if (jumpRun !== run) return;
+    const shoe = current.jumpShoe;
+    run.activeShoe = shoe;
+    if (shoe) {
+      current.shoeUses[shoe] -= 1;
+      if (!current.shoeUses[shoe]) {
+        current.ownedShoes = current.ownedShoes.filter(tier => tier !== shoe);
+        delete current.shoeTiers[shoe];
+        delete current.shoeUses[shoe];
+        current.jumpShoe = 0;
+      }
+    }
+    queueMicrotask(() => {
+      if (jumpRun === run) animateJump(word,run,1+shoe);
+    });
+  });
+}
+
+function animateJump(word,run,distance) {
   const track = $("jumpTrack");
   const target = track.children[1 + distance];
   target.textContent = word;
@@ -17412,9 +17469,6 @@ function jumpForward(word) {
   const nextIsland = track.children[2 + distance];
   nextIsland.textContent = nextWord;
   nextIsland.classList.add("jump-current");
-  run.jumping = true;
-  $("jumpSubmit").disabled = true;
-  $("jumpInput").value = "";
   tapSound();
 
   const land = () => {
@@ -17432,6 +17486,7 @@ function jumpForward(word) {
     run.used = newChain ? new Set([nextWord]) : used.add(nextWord);
     run.jumping = false;
     run.animations = [];
+    drawJumpAvatar();
     $("jumpSubmit").disabled = false;
     showJumpTrack();
     jumpMessage("‘" + word + "’ +" + points + "점" + (oneShot ? " · 한방 성공!" : "") +
@@ -18210,9 +18265,10 @@ function drawJumpAvatar() {
   const jumpAvatar = $("jumpAvatar").getContext("2d");
   jumpAvatar.clearRect(0,0,avatarWidth,avatarHeight);
   jumpAvatar.drawImage(avatarStamp,0,0);
-  if (wallet.jumpShoe) {
-    drawJumpShoe(jumpAvatar,wallet.jumpShoe,3,18);
-    drawJumpShoe(jumpAvatar,wallet.jumpShoe,10,18);
+  const shoe = jumpRun?.jumping ? jumpRun.activeShoe ?? wallet.jumpShoe : wallet.jumpShoe;
+  if (shoe) {
+    drawJumpShoe(jumpAvatar,shoe,3,18);
+    drawJumpShoe(jumpAvatar,shoe,10,18);
   }
 }
 
