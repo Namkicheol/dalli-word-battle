@@ -17307,6 +17307,8 @@ $("jumpBack").addEventListener("click", () => {
 });
 
 const jumpStarters = ["비행기","사과","두부","참새","복숭아","화산","껍질","꽃밭","첫눈","바느질"];
+const jumpRewardPoints = 50;
+const jumpRewardGems = 2;
 let jumpRun;
 let jumpComposing = false;
 
@@ -17339,7 +17341,7 @@ function startJump() {
   jumpComposing = false;
   $("jumpInput").value = "";
   $("jumpSubmit").disabled = false;
-  $("jumpStatus").textContent = "일반 단어 +5점 · 한방 단어 +10점";
+  $("jumpStatus").textContent = "일반 단어 +5점 · 한방 단어 +10점 · " + jumpRewardPoints + "점마다 보석 +" + jumpRewardGems + "개";
   $("jumpStatus").dataset.miss = "false";
   showJumpTrack();
   $("jumpTitle").focus();
@@ -17365,7 +17367,11 @@ function jumpForward(word) {
     if (jumpRun !== run) return;
     const oneShot = !jumpHasReply(word);
     const points = oneShot ? 10 : 5;
+    const previousMilestone = Math.floor(run.score / jumpRewardPoints);
     run.score += points;
+    const milestone = Math.floor(run.score / jumpRewardPoints);
+    const gems = (milestone - previousMilestone) * jumpRewardGems;
+    if (gems) changeWallet(current => {current.gems += gems;});
     run.position += distance;
     run.previous = distance === 1 ? run.word : "";
     run.word = word;
@@ -17381,6 +17387,7 @@ function jumpForward(word) {
     $("jumpSubmit").disabled = false;
     showJumpTrack();
     jumpMessage("‘" + word + "’ +" + points + "점" + (oneShot ? " · 한방 성공!" : "") +
+      (gems ? " · 보석 +" + gems + "개!" : " · 다음 보석 " + (milestone+1)*jumpRewardPoints + "점") +
       (newChain ? " 새 단어에서 다시 이어 가자." : ""));
   };
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
