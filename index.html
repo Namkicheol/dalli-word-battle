@@ -25,12 +25,23 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align
 .shop-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .shop-heading h2{margin:0}
 #shop .shop-heading{position:sticky;top:0;z-index:2;background:#182719;padding-block:3px}
+#shop:has(#jumpShopLabel:not([hidden])){width:min(760px,calc(100% - 24px));max-height:min(92svh,720px)}
+@media(min-width:680px){
+  #shop[open]:has(#jumpShopLabel:not([hidden])){
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:12px;align-content:start
+  }
+  #shop:has(#jumpShopLabel:not([hidden])) :is(.shop-heading,.shop-balance,#battleShopHelp,#shopStatus){grid-column:1/-1}
+  #shop:has(#jumpShopLabel:not([hidden])) #battleShopLabel{grid-column:1;grid-row:4}
+  #shop:has(#jumpShopLabel:not([hidden])) #jumpShopLabel{grid-column:2;grid-row:4}
+  #shop:has(#jumpShopLabel:not([hidden])) #battleShopItems{grid-column:1;grid-row:5;align-content:start}
+  #shop:has(#jumpShopLabel:not([hidden])) #jumpShopItems{grid-column:2;grid-row:5;align-content:start}
+}
 .shop-balance{margin:4px 0 12px;color:#b1fff0;font-weight:850}
 .shop-items{padding:0;margin:0;list-style:none;display:grid;gap:7px}
 .shop-category{margin:13px 0 6px;font-size:1rem;color:#d8edc6}
 .shop-item{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:8px;
   padding:8px;background:#263929;border:1px solid #53754d}
-.shop-item canvas{width:38px;height:38px;image-rendering:pixelated}
+.shop-item canvas{width:44px;height:44px;image-rendering:pixelated;pointer-events:none}
 .shop-item strong,.shop-item small{display:block}
 .shop-item small{color:#c1d3b6;font-size:.78rem}
 .shop-item .item-effect{color:#a7e8d6}
@@ -16923,6 +16934,7 @@ const jumpShoeColors = {
   2:{A:"#103b46",B:"#2799a0",C:"#78eed9"},
   3:{A:"#65402c",B:"#d99433",C:"#ffe37c"}
 };
+const jumpShoeRows = ["AAA...","ABC...","ABCAA.","ABBBAA","AAAAAA"];
 
 function upgradeCost(item, tier) {
   return item.price * tier / 2;
@@ -17038,6 +17050,7 @@ function showWallet() {
   showGearRemaining();
   drawJumpAvatar();
   showBackgroundOptions();
+  renderShopIcons();
 }
 
 window.addEventListener("storage", event => {
@@ -17121,6 +17134,8 @@ $("gemShopButton").addEventListener("click", () => {
   wallet = readWallet() ?? wallet;
   showWallet();
   $("shop").showModal();
+  $("shop").scrollTop = 0;
+  renderShopIcons();
 });
 $("closeShop").addEventListener("click", () => $("shop").close());
 $("jumpShopItems").addEventListener("click", event => {
@@ -17699,6 +17714,7 @@ function jumpForward(word) {
     if (jumpRun !== run) return;
     const shoe = current.jumpShoe;
     run.activeShoe = shoe;
+    run.activeShoeTier = current.shoeTiers[shoe] ?? 1;
     if (shoe) {
       current.shoeUses[shoe] -= 1;
       if (!current.shoeUses[shoe]) {
@@ -18369,8 +18385,8 @@ const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let arenaFrame = 0;
 let battleVoxelView, jumpVoxelView, avatarVoxelView;
 let jumpVoxelFrame = 0;
-let jumpVoxelColors;
 let battleVoxelLastFrame = 0;
+const shopVoxelViews = new Map();
 const sprites = {
   player:{
     light:"#fef199",
@@ -18538,8 +18554,7 @@ function showAvatar() {
 
 function drawJumpShoe(context,tier,x,y,scale = 1) {
   const colors = jumpShoeColors[tier];
-  const rows = ["AAA...","ABC...","ABCAA.","ABBBAA","AAAAAA"];
-  rows.forEach((row,dy) => [...row].forEach((pixel,dx) => {
+  jumpShoeRows.forEach((row,dy) => [...row].forEach((pixel,dx) => {
     if (!colors[pixel]) return;
     context.fillStyle = colors[pixel];
     context.fillRect(x+dx*scale,y+dy*scale,scale,scale);
@@ -18555,7 +18570,6 @@ function drawJumpAvatar() {
     drawJumpShoe(jumpAvatar,shoe,3,18);
     drawJumpShoe(jumpAvatar,shoe,10,18);
   }
-  jumpVoxelColors = voxelCanvasColors(jumpAvatar);
   scheduleJumpVoxel();
 }
 
@@ -18993,42 +19007,64 @@ function drawArena(now) {
   arenaFrame = requestAnimationFrame(drawArena);
 }
 
-function voxelCanvasColors(context) {
-  const {width,height} = context.canvas;
-  const rgba = context.getImageData(0,0,width,height).data;
-  return Array.from({length:width*height},(_,i) => {
-    const p = i*4;
-    if (!rgba[p+3]) return "";
-    return "#" + [rgba[p],rgba[p+1],rgba[p+2]].map(value => value.toString(16).padStart(2,"0")).join("");
-  });
-}
-
 function voxelPlayer(colors,faces = avatarProfile.faces) {
   return {colors,width:avatarWidth,height:avatarHeight,
-    backColors:faces?.back,leftColors:faces?.left,rightColors:faces?.right};
+    backColors:faces?.back,leftColors:faces?.left,rightColors:faces?.right,
+    outlineFree:avatarProfile.colors === null};
 }
 
 const voxelMonsters = Object.fromEntries(Object.entries(sprites).map(([name,sprite]) =>
-  [name,{width:20,height:sprite.rows.length,colors:sprite.rows.flatMap(row =>
+  [name,{width:20,height:sprite.rows.length,outlineFree:true,colors:sprite.rows.flatMap(row =>
     Array.from({length:20},(_,x) => sprite.colors[row[x]] || ""))}]));
 
 function battleVoxelPlayer() {
-  const colors = (avatarProfile.colors || avatarDefault).slice();
-  for (const id of ["armor","shield","sword"]) {
-    if (!gearInPlay(id)) continue;
-    const art = gearArt[id];
-    const palette = gearTierColors[wallet.tiers[id]] || art.colors;
-    for (const [row,line] of art.rows.entries()) {
-      for (const [col,code] of [...line].entries()) {
-        const x = avatarWidth/2 + art.position[0] + col;
-        const y = avatarHeight + art.position[1] + row;
-        if (palette[code] && x >= 0 && x < avatarWidth && y >= 0 && y < avatarHeight) {
-          colors[y*avatarWidth+x] = palette[code];
-        }
-      }
+  const gear = ["armor","shield","sword"].filter(gearInPlay)
+    .map(id => gearVoxel(id,wallet.tiers[id] ?? 1));
+  return {...voxelPlayer(avatarProfile.colors || avatarDefault),gear};
+}
+
+function voxelArt(id,rows,palette) {
+  const width = Math.max(...rows.map(row => row.length));
+  return {id,width,height:rows.length,outlineFree:true,
+    colors:rows.flatMap(row => Array.from({length:width},(_,x) => palette[row[x]] || ""))};
+}
+
+function gearVoxel(id,tier) {
+  const art = gearArt[id];
+  return voxelArt(id,art.rows,gearTierColors[tier] || art.colors);
+}
+
+function shoeVoxel(shoe,level) {
+  const colors = {...jumpShoeColors[shoe]};
+  if (level === 2) Object.assign(colors,{B:"#41b9b5",C:"#cafff1"});
+  if (level === 3) Object.assign(colors,{B:"#dc912e",C:"#fff5bc"});
+  return voxelArt("shoe",jumpShoeRows,colors);
+}
+
+function jumpVoxelPlayer() {
+  const shoe = jumpRun.jumping ? jumpRun.activeShoe ?? wallet.jumpShoe : wallet.jumpShoe;
+  const level = jumpRun.jumping ? jumpRun.activeShoeTier ?? 1 : wallet.shoeTiers[shoe] ?? 1;
+  const gear = shoe ? [shoeVoxel(shoe,level)] : [];
+  return {...voxelPlayer(avatarProfile.colors || avatarDefault),gear};
+}
+
+function renderShopIcons() {
+  if (!window.Voxel3D || !$("shop").open) return;
+  for (const canvas of $("shop").querySelectorAll("[data-gear-icon],[data-jump-shoe-icon]")) {
+    if (!canvas.clientWidth || !canvas.clientHeight) continue;
+    const id = canvas.dataset.gearIcon;
+    const shoe = Number(canvas.dataset.jumpShoeIcon);
+    const art = id ? gearVoxel(id,wallet.tiers[id] ?? 1) : shoeVoxel(shoe,wallet.shoeTiers[shoe] ?? 1);
+    if (!shopVoxelViews.has(canvas)) {
+      const view = new Voxel3D.View(canvas,{yaw:.54,pitch:.30});
+      canvas.style.touchAction = "auto";
+      shopVoxelViews.set(canvas,view);
     }
+    const depth = art.id === "shoe" ? 3.8 : 2.5;
+    const boxes = Voxel3D.sprite(art.colors,art.width,art.height,{depth,outlineFree:true});
+    const size = Math.min(canvas.clientWidth/(art.width+depth+1),canvas.clientHeight/(art.height+2));
+    shopVoxelViews.get(canvas).render({boxes,target:[0,art.height/2,0],scale:size});
   }
-  return voxelPlayer(colors);
 }
 
 function renderBattleVoxel(now) {
@@ -19068,8 +19104,8 @@ function renderJumpVoxel() {
   const world = Number($("jumpTerrain").dataset.stage) || 0;
   VoxelScenes.jump(jumpVoxelView,{
     width:sky.width,height:sky.height,world,floor:worlds[world].floor,
-    player:voxelPlayer(jumpVoxelColors || avatarProfile.colors || avatarDefault),tiles,
-    avatarX:avatarBounds.left + avatarBounds.width/2 - sky.left,avatarY
+    player:jumpVoxelPlayer(),tiles,
+    avatarX:avatarBounds.left + avatarBounds.width/2 - sky.left,avatarY,jumping:jumpRun.jumping
   });
   if (jumpRun.jumping) scheduleJumpVoxel();
 }
@@ -19079,7 +19115,8 @@ function renderAvatarVoxel() {
   const canvas = avatarVoxelView.canvas;
   VoxelScenes.avatar(avatarVoxelView,{
     width:canvas.clientWidth,height:canvas.clientHeight,colors:avatarDraft,
-    backColors:avatarSideDraft.back,leftColors:avatarSideDraft.left,rightColors:avatarSideDraft.right
+    backColors:avatarSideDraft.back,leftColors:avatarSideDraft.left,rightColors:avatarSideDraft.right,
+    outlineFree:avatarDraft.every((color,index) => color === avatarDefault[index])
   });
 }
 

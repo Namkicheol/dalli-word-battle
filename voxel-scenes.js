@@ -22,12 +22,33 @@
     return {boxes,billboards,cube,text};
   }
 
-  function addSprite(scene,sprite,x,y,z,scale,depth,flip=false) {
+  function addSprite(scene,sprite,x,y,z,scale,depth,flip=false,bodyVolume=false,forwardArms=0) {
     if (!sprite?.colors?.length) return;
-    const {colors,width,height,backColors,leftColors,rightColors} = sprite;
+    const {colors,width,height,backColors,leftColors,rightColors,outlineFree=false} = sprite;
     scene.boxes.push(...Voxel3D.sprite(colors,width,height,{
-      x,y,z,scale,depth,flip,backColors,leftColors,rightColors
+      x,y,z,scale,depth,flip,backColors,leftColors,rightColors,bodyVolume,forwardArms,outlineFree
     }));
+  }
+
+  function addGear(scene,player,x,y,z,scale,depth) {
+    if (!player.gear) return;
+    const equipment = Object.fromEntries(player.gear.map(gear => [gear.id,gear]));
+    // Sword and shield sit in the two hands, while the armor is a thin
+    // independent chest plate and both boots have the same solid depth.
+    if (equipment.armor) {
+      addSprite(scene,equipment.armor,x-.5*scale,y+4*scale,z+depth*.54,scale,depth*.19);
+    }
+    if (equipment.shield) {
+      addSprite(scene,equipment.shield,x-8*scale,y+4.5*scale,z+depth*.54,scale,depth*.28);
+    }
+    if (equipment.sword) {
+      addSprite(scene,equipment.sword,x+10.4*scale,y+4.5*scale,z+depth*.47,scale,depth*.23);
+    }
+    if (equipment.shoe) {
+      for (const dx of [-4,3]) {
+        addSprite(scene,equipment.shoe,x+dx*scale,y,z+depth*.13,scale,depth*.95);
+      }
+    }
   }
 
   function terrain(scene,world,floor,halfWidth) {
@@ -116,7 +137,8 @@
     const pScale = .095;
     const playerY = Math.min(12,Math.max(-4,playerLift))/scale;
     const cpuY = Math.min(12,Math.max(-4,cpuLift))/scale;
-    addSprite(scene,player,-spread,playerY,.1,pScale,.56);
+    addSprite(scene,player,-spread,playerY,.1,pScale,.92,false,true);
+    addGear(scene,player,-spread,playerY,.1,pScale,.92);
     addSprite(scene,monster,spread,cpuY,.1,pScale,.61,true);
     const age = attack ? now-attack.time : Infinity;
     if (age>=0 && age<385) {
@@ -157,7 +179,7 @@
     view.render({boxes:scene.boxes,billboards:scene.billboards,target:[0,1.03,0],scale});
   }
 
-  function jump(view,{width,height,floor,world,player,tiles,avatarX,avatarY=0}) {
+  function jump(view,{width,height,floor,world,player,tiles,avatarX,avatarY=0,jumping=false}) {
     if (!width || !height || !player || !tiles.length) return;
     const scene = makeScene();
     const {cube,text} = scene;
@@ -194,11 +216,13 @@
     }
     if (activeWord) text(activeWord.x,-thickness*.63,0,activeWord.word,fontSize,"#fff5c0");
     const lift = Math.min(Math.max(0,avatarY),height*.19);
-    addSprite(scene,player,0,lift,0,bodyScale,spriteHeight*.27);
+    const forwardArms = jumping ? .6 + .4 * Math.min(1,lift/(height*.19)) : 0;
+    addSprite(scene,player,0,lift,0,bodyScale,spriteHeight*.44,false,true,forwardArms);
+    addGear(scene,player,0,lift,0,bodyScale,spriteHeight*.44);
     view.render({boxes:scene.boxes,billboards:scene.billboards,target:[0,spriteHeight*.33,0],scale:1});
   }
 
-  function avatar(view,{width,height,colors,backColors,leftColors,rightColors}) {
+  function avatar(view,{width,height,colors,backColors,leftColors,rightColors,outlineFree=false}) {
     if (!width || !height) return;
     const scene = makeScene();
     const {cube} = scene;
@@ -209,7 +233,7 @@
         cube((col-1.5)*5.5,-.18,(row-1)*5,5.5,.36,5,"#487c62","#b5de9f",sides|8);
       }
     }
-    addSprite(scene,{colors,width:20,height:23,backColors,leftColors,rightColors},0,0,0,1,7.8);
+    addSprite(scene,{colors,width:20,height:23,backColors,leftColors,rightColors,outlineFree},0,0,0,1,11.5,false,true);
     const scale = Math.min(width/29,height/31);
     view.render({boxes:scene.boxes,billboards:scene.billboards,target:[0,10.4,0],scale});
   }

@@ -29,6 +29,12 @@
     return result;
   }
 
+  function brightness(color) {
+    if (!/^#[0-9a-f]{6}$/i.test(color)) return 120;
+    return .2126*parseInt(color.slice(1,3),16)+
+      .7152*parseInt(color.slice(3,5),16)+.0722*parseInt(color.slice(5,7),16);
+  }
+
   class View {
     constructor(canvas,{yaw=.48,pitch=.42,onChange} = {}) {
       this.canvas = canvas;
@@ -120,20 +126,29 @@
         for (const face of visible) {
           if (!(mask&face.mask)) continue;
           const color = box[face.color] || (face.normal[0] !== 0 && box.side) || box.color;
+          const factor = box.softLight ? ({left:.94,right:.89,back:.96}[face.color] ?? face.shade) : face.shade;
           const push = (vertices, material) => polygons.push({
             points:vertices,
             depth:vertices.reduce((total,p) => total+p.depth,0)/4,
-            color:shaded(material,face.shade)
+            color:shaded(material,factor)
           });
           const strips = box[face.color+"Strips"];
-          if (strips) {
+          const exposed = box[face.color+"Spans"];
+          if (strips || exposed) {
+            const side = face.normal[0] !== 0;
             const sideX = box.x+face.normal[0]*box.w/2;
-            const lo = box.y-box.h/2, hi = box.y+box.h/2;
-            for (const strip of strips) {
-              const a = box.z+(strip.start-.5)*box.d;
-              const b = box.z+(strip.end-.5)*box.d;
-              push([this.project(sideX,lo,a),this.project(sideX,hi,a),
-                this.project(sideX,hi,b),this.project(sideX,lo,b)],strip.color || color);
+            const sideY = box.y+face.normal[1]*box.h/2;
+            const lo = side ? box.y-box.h/2 : box.x-box.w/2;
+            const hi = side ? box.y+box.h/2 : box.x+box.w/2;
+            const vertex = (cross,depth) => this.project(side ? sideX : cross,side ? cross : sideY,depth);
+            for (const [start,end] of exposed || [[0,1]]) {
+              for (const strip of strips || [{start:0,end:1,color}]) {
+                const from = Math.max(start,strip.start), to = Math.min(end,strip.end);
+                if (from >= to) continue;
+                const a = box.z+(from-.5)*box.d;
+                const b = box.z+(to-.5)*box.d;
+                push([vertex(lo,a),vertex(hi,a),vertex(hi,b),vertex(lo,b)],strip.color || color);
+              }
             }
           } else {
             push(face.vertices.map(i => points[i]),color);
@@ -175,13 +190,67 @@
   }
 
   function sprite(colors,width,height,{x=0,y=0,z=0,scale=1,depth=scale*4,flip=false,
-    backColors=null,leftColors=null,rightColors=null} = {}) {
+    backColors=null,leftColors=null,rightColors=null,bodyVolume=false,forwardArms=0,outlineFree=false} = {}) {
     const boxes = [];
-    const pixel = (col,row) => {
+    const rawPixel = (col,row) => {
       if (col < 0 || col >= width || row < 0 || row >= height) return "";
       return colors[row*width+(flip ? width-1-col : col)];
     };
-    const backPixel = (col,row) => backColors?.[row*width+(flip ? col : width-1-col)] || "";
+    function interiorMaterial(col,row,direction=0) {
+      const color = rawPixel(col,row);
+      const light = brightness(color);
+      for (let step=1;step<=4;step++) {
+        const candidates = direction ? [rawPixel(col+step*direction,row)] :
+          [rawPixel(col-step,row),rawPixel(col+step,row),rawPixel(col,row-step),rawPixel(col,row+step)];
+        const better = candidates.find(value => value && brightness(value) >= light+22);
+        if (better) return better;
+      }
+      return shaded(color,1.28);
+    }
+    const visibleColors = outlineFree ? Array.from({length:width*height},(_,i) => {
+      const col = i%width, row = Math.floor(i/width), color = rawPixel(col,row);
+      const edge = !rawPixel(col-1,row) || !rawPixel(col+1,row) ||
+        !rawPixel(col,row-1) || !rawPixel(col,row+1);
+      return color && edge && brightness(color) < 100 ? interiorMaterial(col,row) : color;
+    }) : null;
+    const pixel = (col,row) => {
+      if (col < 0 || col >= width || row < 0 || row >= height) return "";
+      return visibleColors ? visibleColors[row*width+col] : rawPixel(col,row);
+    };
+    const volumetric = bodyVolume && width === 20 && height === 23;
+    const flatVolume = {depth,offset:0};
+    const reach = Math.max(0,Math.min(1,forwardArms));
+    const bodyRows = volumetric ? Array.from({length:height},(_,row) => {
+      const torsoDepth = row < 6 ? 1.08 : row < 12 ? 1.14 : row < 19 ? .92 : .76;
+      const extension = depth*.62*reach*Math.max(.18,(row-11)/6);
+      return [{depth:depth*torsoDepth,offset:0},
+        {depth:depth*.68+extension,offset:depth*.07+extension/2}];
+    }) : null;
+    const volumeAt = (col,row) => {
+      if (!rawPixel(col,row)) return null;
+      if (!volumetric) return flatVolume;
+      const arm = row >= 12 && row <= 17 && (col <= 5 || col >= 13);
+      return bodyRows[row][arm ? 1 : 0];
+    };
+    function naturalColor(col,row,direction=0) {
+      const color = pixel(col,row);
+      if ((!volumetric && !outlineFree) || brightness(color) >= 100) return color;
+      return interiorMaterial(col,row,direction);
+    }
+    const backPixel = (col,row) => backColors?.[row*width+(flip ? col : width-1-col)] ||
+      (volumetric || outlineFree ? naturalColor(col,row) : "");
+    function exposedSpans(volume,neighbor) {
+      if (!neighbor) return null;
+      const low = volume.offset-volume.depth/2;
+      const high = volume.offset+volume.depth/2;
+      const neighborLow = neighbor.offset-neighbor.depth/2;
+      const neighborHigh = neighbor.offset+neighbor.depth/2;
+      if (neighborHigh <= low || neighborLow >= high) return null;
+      const spans = [];
+      if (neighborLow > low+1e-5) spans.push([0,(neighborLow-low)/volume.depth]);
+      if (neighborHigh < high-1e-5) spans.push([(neighborHigh-low)/volume.depth,1]);
+      return spans;
+    }
     const stripsForRow = (side,row,reverse) => {
       const colors = side?.slice(row*width,(row+1)*width);
       if (!colors?.some(Boolean)) return null;
@@ -204,18 +273,25 @@
         const color = pixel(col,row);
         if (!color) { col++; continue; }
         const start = col;
+        const volume = volumeAt(col,row);
         const back = backPixel(col,row);
-        const top = !pixel(col,row-1);
-        const bottom = !pixel(col,row+1);
+        const topNeighbor = volumeAt(col,row-1);
+        const bottomNeighbor = volumeAt(col,row+1);
         while (++col < width && pixel(col,row) === color &&
-          backPixel(col,row) === back && !pixel(col,row-1) === top && !pixel(col,row+1) === bottom) {}
-        const mask = 48 | (top ? 8 : 0) | (bottom ? 4 : 0) |
-          (!pixel(start-1,row) ? 1 : 0) | (!pixel(col,row) ? 2 : 0);
+          backPixel(col,row) === back && volumeAt(col,row) === volume &&
+          volumeAt(col,row-1) === topNeighbor && volumeAt(col,row+1) === bottomNeighbor) {}
+        const leftSpans = exposedSpans(volume,volumeAt(start-1,row));
+        const rightSpans = exposedSpans(volume,volumeAt(col,row));
+        const topSpans = exposedSpans(volume,topNeighbor);
+        const bottomSpans = exposedSpans(volume,bottomNeighbor);
+        const mask = 48 | (topSpans?.length !== 0 ? 8 : 0) | (bottomSpans?.length !== 0 ? 4 : 0) |
+          (leftSpans?.length !== 0 ? 1 : 0) | (rightSpans?.length !== 0 ? 2 : 0);
         boxes.push({
           x:x+((start+col)/2-width/2)*scale,
-          y:y+(height-row-.5)*scale,z,
-          w:(col-start)*scale,h:scale,d:depth,color,mask,
-          back,leftStrips,rightStrips
+          y:y+(height-row-.5)*scale,z:z+volume.offset,
+          w:(col-start)*scale,h:scale,d:volume.depth,color,mask,
+          back,leftStrips,rightStrips,leftSpans,rightSpans,topSpans,bottomSpans,
+          left:naturalColor(start,row,1),right:naturalColor(col-1,row,-1),softLight:volumetric
         });
       }
     }
