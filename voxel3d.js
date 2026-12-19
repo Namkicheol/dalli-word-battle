@@ -237,8 +237,10 @@
       if ((!volumetric && !outlineFree) || brightness(color) >= 100) return color;
       return interiorMaterial(col,row,direction);
     }
+    const backHair = volumetric && outlineFree ? naturalColor(Math.floor(width/2)-2,4) : "";
     const backPixel = (col,row) => backColors?.[row*width+(flip ? col : width-1-col)] ||
-      (volumetric || outlineFree ? naturalColor(col,row) : "");
+      (backHair && row >= 6 && row <= 10 ? backHair :
+        volumetric || outlineFree ? naturalColor(col,row) : "");
     function exposedSpans(volume,neighbor) {
       if (!neighbor) return null;
       const low = volume.offset-volume.depth/2;

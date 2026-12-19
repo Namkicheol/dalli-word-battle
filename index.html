@@ -16744,8 +16744,8 @@ zinc zincked zincking zincs zine zines zinfandel zing zinged zinger zingers zing
 zircon zirconium zircons zit zither zithers ziti zits zloty zlotys zodiac zodiacal zodiacs zombie zombielike zombies zonal zonally zone zoned zones zoning zonked zoo zookeeper zookeepers zoological zoologically zoologist zoologists
 zoology zoom zoomed zooming zooms zoophyte zoophytes zoophytic zooplankton zoos zorch zoster zounds zucchini zucchinis zwieback zydeco zygote zygotes zygotic zymurgy
 </script>
-<script src="voxel3d.js"></script>
-<script src="voxel-scenes.js"></script>
+<script src="voxel3d.js?v=20261219-armor"></script>
+<script src="voxel-scenes.js?v=20261219-armor"></script>
 <script>
 const koreanGameWords = [
   "돈육","돈가스","돈지갑","돈다발","돈주머니",
@@ -17812,8 +17812,8 @@ function start(level, first) {
   round = {language:selectedLanguage, speak:false, level, first, world, background:battleBackgroundIndex(), challenge:baseChallenge[level]+world, used:new Set(), usedStarts:new Map(), previous:"", lastSpeaker:null, state:"player", count:0, attack:null, feedback:null, winner:null, cut:"", skillPending:false};
   composing = false;
   showMatch(true);
-  $("mode").textContent = (round.language === "en" ? "English · " : "난이도 ") + levels[level] + " · " + worlds[world].name;
-  $("cpuName").textContent = worlds[world].monster;
+  $("mode").textContent = (round.language === "en" ? "English · " : "난이도 ") + levels[level] + " · " + worlds[round.background].name;
+  $("cpuName").textContent = worlds[round.background].monster;
   $("worldUnlock").hidden = true;
   $("play").hidden = $("tools").hidden = false;
   $("result").hidden = true;
@@ -18947,7 +18947,7 @@ function drawArena(now) {
 
   const left = Math.round(width * .25);
   const right = Math.round(width * .75);
-  const world = worlds[round.world];
+  const world = worlds[round.background];
   const monster = sprites[world.sprite];
   const floor = worlds[round.background].floor;
   fill(0,96,width,32,floor[0]);
@@ -19076,7 +19076,7 @@ function renderBattleVoxel(now) {
   VoxelScenes.battle(battleVoxelView,{
     width:canvas.clientWidth,height:canvas.clientHeight,world:round.background,
     floor:worlds[round.background].floor,player:battleVoxelPlayer(),
-    monster:voxelMonsters[worlds[round.world].sprite],playerLift:lift("player"),cpuLift:lift("cpu"),
+    monster:voxelMonsters[worlds[round.background].sprite],playerLift:lift("player"),cpuLift:lift("cpu"),
     attack:round.attack,feedback:round.feedback,winner:round.winner,now,motion
   });
 }

@@ -33,10 +33,19 @@
   function addGear(scene,player,x,y,z,scale,depth) {
     if (!player.gear) return;
     const equipment = Object.fromEntries(player.gear.map(gear => [gear.id,gear]));
-    // Sword and shield sit in the two hands, while the armor is a thin
-    // independent chest plate and both boots have the same solid depth.
+    // Chest armor wraps around all four sides of the torso.
     if (equipment.armor) {
-      addSprite(scene,equipment.armor,x-.5*scale,y+4*scale,z+depth*.54,scale,depth*.19);
+      const armor = equipment.armor;
+      const armorColor = armor.colors[3*armor.width+4] || "#5375ca";
+      const armorHighlight = armor.colors[2*armor.width+3] || "#9abdfa";
+      addSprite(scene,armor,x-.5*scale,y+4*scale,z+depth*.54,scale,depth*.19);
+      addSprite(scene,armor,x-.5*scale,y+4*scale,z-depth*.54,scale,depth*.19,true);
+      for (const side of [-1,1]) {
+        scene.cube(x+side*4.8*scale,y+7.5*scale,z,
+          1.35*scale,6.5*scale,depth*1.21,armorColor,armorHighlight);
+        scene.cube(x+side*5.0*scale,y+10.7*scale,z,
+          2.2*scale,1.4*scale,depth*1.3,armorColor,armorHighlight);
+      }
     }
     if (equipment.shield) {
       addSprite(scene,equipment.shield,x-8*scale,y+4.5*scale,z+depth*.54,scale,depth*.28);
