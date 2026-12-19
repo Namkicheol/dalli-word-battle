@@ -17152,30 +17152,93 @@ let audio;
 let audioOutput;
 const soundBuffers = new Map();
 let music;
+let audioAssets;
+let mobileMusic;
+const mobileEffects = new Map();
+const appleMobileAudio = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+function configureAudioSession(type) {
+  if (!navigator.audioSession) return;
+  try { navigator.audioSession.type = type; } catch {}
+}
+
+function mediaAudio(name) {
+  audioAssets ??= JSON.parse($("game-audio").textContent);
+  const format = name === "music" ? "mpeg" : "wav";
+  const element = new Audio("data:audio/" + format + ";base64," + audioAssets[name]);
+  element.preload = "auto";
+  return element;
+}
+
+function playMobileEffect(name, volume, delay, rate) {
+  if (!appleMobileAudio || name === "music") return false;
+  if (!mobileEffects.has(name)) mobileEffects.set(name,mediaAudio(name));
+  const element = mobileEffects.get(name);
+  const play = () => {
+    if (!soundOn || document.hidden) return;
+    try {
+      element.currentTime = 0;
+      element.volume = volume;
+      element.playbackRate = rate;
+      element.play().catch(() => {});
+    } catch {}
+  };
+  if (delay) setTimeout(play,delay*1000);
+  else play();
+  return true;
+}
 
 function primeSound() {
   if (!soundOn) return;
-  const Audio = window.AudioContext || window.webkitAudioContext;
-  if (!Audio) return;
-  if (!audio) {
-    audio = new Audio();
+  configureAudioSession("playback");
+  if (appleMobileAudio && !mobileMusic) {
+    mobileMusic = mediaAudio("music");
+    mobileMusic.loop = true;
+    mobileMusic.volume = .21;
+  }
+  const Context = window.AudioContext || window.webkitAudioContext;
+  if (!Context) return;
+  const fresh = !audio || audio.state === "closed";
+  if (fresh) {
+    try { audio = new Context(); } catch { return; }
     audioOutput = audio.createGain();
     audioOutput.connect(audio.destination);
-    const assets = JSON.parse($("game-audio").textContent);
-    for (const [name, encoded] of Object.entries(assets)) {
+    audio.onstatechange = () => {
+      if (audio.state === "running") syncMusic();
+    };
+  }
+  // Resume inside the original user gesture, before decoding the audio files.
+  let resumed;
+  if (audio.state !== "running") {
+    resumed = audio.resume();
+    const unlock = audio.createBufferSource();
+    unlock.buffer = audio.createBuffer(1,1,22050);
+    unlock.connect(audioOutput);
+    unlock.start();
+  }
+  if (fresh) {
+    audioAssets ??= JSON.parse($("game-audio").textContent);
+    const context = audio;
+    for (const [name, encoded] of Object.entries(audioAssets)) {
+      if (name === "music" && mobileMusic) continue;
       const bytes = Uint8Array.from(atob(encoded), character => character.charCodeAt(0));
-      audio.decodeAudioData(bytes.buffer).then(buffer => {
+      const decoding = context.decodeAudioData(bytes.buffer,buffer => {
+        if (audio !== context) return;
         soundBuffers.set(name, buffer);
         if (name === "music") syncMusic();
-      }).catch(() => {});
+      },() => {});
+      decoding?.catch(() => {});
     }
   }
-  if (audio.state !== "running") return audio.resume();
+  return resumed;
 }
 
 function playSound(name, volume, delay = 0, rate = 1) {
   const buffer = soundBuffers.get(name);
-  if (!soundOn || !buffer || audio?.state !== "running") return false;
+  if (!soundOn || document.hidden) return false;
+  if (audio?.state !== "running") return playMobileEffect(name,volume,delay,rate);
+  if (!buffer) return false;
   const source = audio.createBufferSource();
   const gain = audio.createGain();
   source.buffer = buffer;
@@ -17187,8 +17250,15 @@ function playSound(name, volume, delay = 0, rate = 1) {
 }
 
 function syncMusic() {
+  const playing = soundOn && !document.hidden &&
+    ((round && round.state !== "finished") || (jumpRun && !$("jumpMenu").hidden));
+  if (mobileMusic) {
+    if (playing && mobileMusic.paused) mobileMusic.play().catch(() => {});
+    else if (!playing) mobileMusic.pause();
+    return;
+  }
   const buffer = soundBuffers.get("music");
-  const shouldPlay = soundOn && round && round.state !== "finished" && audio?.state === "running" && buffer;
+  const shouldPlay = playing && audio?.state === "running" && buffer;
   if (shouldPlay && !music) {
     const source = audio.createBufferSource();
     const gain = audio.createGain();
@@ -17210,7 +17280,7 @@ function syncMusic() {
 }
 
 function soundEffect(notes, type = "triangle") {
-  if (!soundOn || audio?.state !== "running") return;
+  if (!soundOn || document.hidden || audio?.state !== "running") return;
   const start = audio.currentTime;
   for (const [frequency, from, length, volume] of notes) {
     const at = start + from;
@@ -17228,11 +17298,34 @@ function soundEffect(notes, type = "triangle") {
 }
 
 function tapSound() {
-  Promise.resolve(primeSound()).then(() => {
-    if (!playSound("tap", .38)) soundEffect([[520,0,.07,.045]]);
+  if (!soundOn) return;
+  const resumed = primeSound();
+  const mediaPlayed = audio?.state !== "running" && playMobileEffect("tap",.38,0,1);
+  syncMusic();
+  Promise.resolve(resumed).then(() => {
+    if (!mediaPlayed && !playSound("tap", .38)) soundEffect([[520,0,.07,.045]]);
     syncMusic();
   }).catch(() => {});
 }
+
+function resumeFromGesture(event) {
+  if (!event.isTrusted || !soundOn || event.target === $("sound")) return;
+  Promise.resolve(primeSound()).then(syncMusic).catch(() => {});
+  syncMusic();
+}
+document.addEventListener("click",resumeFromGesture,true);
+document.addEventListener("keydown",event => {
+  if (event.key === "Enter") resumeFromGesture(event);
+},true);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    syncMusic();
+    configureAudioSession("auto");
+  } else if (soundOn && (audio || mobileMusic)) {
+    Promise.resolve(primeSound()).then(syncMusic).catch(() => {});
+    syncMusic();
+  }
+});
 
 $("sound").addEventListener("click", () => {
   soundOn = !soundOn;
@@ -17242,6 +17335,8 @@ $("sound").addEventListener("click", () => {
   if (soundOn) tapSound();
   else {
     syncMusic();
+    for (const element of mobileEffects.values()) element.pause();
+    configureAudioSession("auto");
     window.speechSynthesis?.cancel();
   }
 });
@@ -17387,6 +17482,7 @@ $("battleBack").addEventListener("click", () => {
 $("jumpBack").addEventListener("click", () => {
   jumpRun?.animations.forEach(animation => animation.cancel());
   jumpRun = null;
+  syncMusic();
   showGameMenu("jump");
   document.querySelector("[data-jump-level]").focus();
 });
@@ -17493,6 +17589,7 @@ function startJump(level) {
   $("jumpStatus").dataset.miss = "false";
   showJumpTrack();
   drawJumpAvatar();
+  tapSound();
   $("jumpTitle").focus();
 }
 
@@ -17502,6 +17599,7 @@ function jumpMessage(message, miss = false) {
 }
 
 function jumpForward(word) {
+  Promise.resolve(primeSound()).catch(() => {});
   const run = jumpRun;
   run.jumping = true;
   $("jumpSubmit").disabled = true;
@@ -17627,6 +17725,7 @@ function start(level, first) {
   }
   setLocks(false);
   showWallet();
+  syncMusic();
   $("word").focus();
 }
 
@@ -17646,7 +17745,8 @@ function addWord(word, who) {
   round.attack = {who, letter:last(word), time:performance.now()};
   const pitch = who === "player" ? 660 : 460;
   const rate = who === "player" ? 1.08 : .93;
-  if (soundBuffers.has("flight") && soundBuffers.has("impact")) {
+  if ((soundBuffers.has("flight") && soundBuffers.has("impact")) ||
+      (appleMobileAudio && audio?.state !== "running")) {
     playSound("flight", .44, 0, rate);
     playSound("impact", .53, .223, rate);
   } else {
