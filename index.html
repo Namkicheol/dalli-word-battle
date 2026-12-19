@@ -24,8 +24,10 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align
 .shop-dialog::backdrop{background:#071108b8}
 .shop-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .shop-heading h2{margin:0}
+#shop .shop-heading{position:sticky;top:0;z-index:2;background:#182719;padding-block:3px}
 .shop-balance{margin:4px 0 12px;color:#b1fff0;font-weight:850}
 .shop-items{padding:0;margin:0;list-style:none;display:grid;gap:7px}
+.shop-category{margin:13px 0 6px;font-size:1rem;color:#d8edc6}
 .shop-item{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:8px;
   padding:8px;background:#263929;border:1px solid #53754d}
 .shop-item canvas{width:38px;height:38px;image-rendering:pixelated}
@@ -593,6 +595,7 @@ WordNet was used to help with the initial POS assignment:
     </div>
     <p class="shop-balance">보석 <span id="shopGems">0</span>개</p>
     <p id="battleShopHelp" class="source">강화하면 최대 3회 쓸 수 있어. 남은 횟수는 다음 판에도 사용할 수 있어.</p>
+    <h3 id="battleShopLabel" class="shop-category" hidden>끝말잇기 배틀</h3>
     <ul id="battleShopItems" class="shop-items">
       <li class="shop-item">
         <canvas data-gear-icon="sword" width="16" height="16" aria-hidden="true"></canvas>
@@ -619,6 +622,7 @@ WordNet was used to help with the initial POS assignment:
         </div>
       </li>
     </ul>
+    <h3 id="jumpShopLabel" class="shop-category" hidden>끝말잇기 점프 월드</h3>
     <ul id="jumpShopItems" class="shop-items" hidden>
       <li class="shop-item jump-shop-item"><canvas data-jump-shoe-icon="1" width="16" height="16" aria-hidden="true"></canvas><div><strong>1단 점프 신발</strong><small>한 번에 섬 2칸 이동</small><small data-shoe-state="1"></small></div><div class="shop-controls"><button class="pixel" type="button" data-shoe-purchase="1"></button><button class="flat gear-upgrade" type="button" data-shoe-upgrade="1" hidden></button></div></li>
       <li class="shop-item jump-shop-item"><canvas data-jump-shoe-icon="2" width="16" height="16" aria-hidden="true"></canvas><div><strong>2단 점프 신발</strong><small>한 번에 섬 3칸 이동</small><small data-shoe-state="2"></small></div><div class="shop-controls"><button class="pixel" type="button" data-shoe-purchase="2"></button><button class="flat gear-upgrade" type="button" data-shoe-upgrade="2" hidden></button></div></li>
@@ -16978,12 +16982,14 @@ function showWallet() {
     (next ? " · " + (next.wins-wallet.wins) + "승 더 하면 " + next.name : "");
   const formatted = wallet.gems.toLocaleString("ko-KR");
   $("gemCount").textContent = $("shopGems").textContent = formatted;
+  const allItems = !$("gamePicker").hidden;
   const shoppingForShoes = !$("jumpMenu").hidden || !$("jumpPicker").hidden;
   const shopName = shoppingForShoes ? "점프 신발 상점" : "아이템 상점";
   $("gemShopButton").setAttribute("aria-label", shopName + ", 보석 " + formatted + "개");
   $("shopTitle").textContent = shopName;
   $("battleShopHelp").hidden = $("battleShopItems").hidden = shoppingForShoes;
-  $("jumpShopItems").hidden = !shoppingForShoes;
+  $("jumpShopItems").hidden = !shoppingForShoes && !allItems;
+  $("battleShopLabel").hidden = $("jumpShopLabel").hidden = !allItems;
   $("jumpEquipment").hidden = !wallet.jumpShoe;
   $("jumpEquipment").textContent = wallet.jumpShoe ? wallet.jumpShoe + "단 신발 · " + wallet.shoeUses[wallet.jumpShoe] + "회" : "";
   for (const button of $("jumpShopItems").querySelectorAll("[data-shoe-purchase]")) {
