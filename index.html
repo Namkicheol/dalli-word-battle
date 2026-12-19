@@ -212,6 +212,9 @@ input::placeholder{color:#9cac92}
 .log{padding:0;list-style:none;display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:12px 0 0}
 .log li{padding:3px 7px;background:#2c4026;color:#e3f5d8;border-bottom:2px solid #152412;font-size:.88rem}
 .log li[data-who="cpu"]{background:#483922;color:#ffdf9f}
+.log li[data-boss="true"]{background:#5b2931;color:#ffd19b;border-color:#f28c57}
+.actor.cpu[data-boss="true"]{background:#42222ae8;border-color:#f28c57}
+.actor.cpu[data-boss="true"] span{color:#ffbc86}
 .log li:not(:last-child)::after{content:" →";opacity:.7}
 #result{margin-top:15px;background:#253624;border:2px solid #5c7950;padding:14px}
 #result h2{margin-bottom:4px}
@@ -16744,8 +16747,8 @@ zinc zincked zincking zincs zine zines zinfandel zing zinged zinger zingers zing
 zircon zirconium zircons zit zither zithers ziti zits zloty zlotys zodiac zodiacal zodiacs zombie zombielike zombies zonal zonally zone zoned zones zoning zonked zoo zookeeper zookeepers zoological zoologically zoologist zoologists
 zoology zoom zoomed zooming zooms zoophyte zoophytes zoophytic zooplankton zoos zorch zoster zounds zucchini zucchinis zwieback zydeco zygote zygotes zygotic zymurgy
 </script>
-<script src="voxel3d.js?v=20261219-armor"></script>
-<script src="voxel-scenes.js?v=20261219-armor"></script>
+<script src="voxel3d.js?v=20261219-dungeon"></script>
+<script src="voxel-scenes.js?v=20261219-dungeon"></script>
 <script>
 const koreanGameWords = [
   "돈육","돈가스","돈지갑","돈다발","돈주머니",
@@ -16898,8 +16901,12 @@ const worlds = [
   {wins:9,name:"눈꽃 산맥",monster:"얼음 늑대",sprite:"wolf",floor:["#4c708f","#83bed4","#e5faff","#a9d8ec","#36566f"]},
   {wins:12,name:"황금 모래 사막",monster:"모래 전갈",sprite:"scorpion",floor:["#825043","#d39153","#fbce7d","#b66e46","#603c38"]},
   {wins:15,name:"깊은 바다",monster:"빛나는 해파리",sprite:"jelly",floor:["#154447","#246966","#61c6b2","#347f7d","#10393e"]},
-  {wins:18,name:"달 기지",monster:"달 탐사 로봇",sprite:"robot",floor:["#40385f","#716792","#ccc3e5","#8e83b1","#312947"]}
+  {wins:18,name:"달 기지",monster:"달 탐사 로봇",sprite:"robot",floor:["#40385f","#716792","#ccc3e5","#8e83b1","#312947"]},
+  {wins:21,name:"어둠 던전",monster:"최종 보스 드래곤",sprite:"dragon",boss:true,floor:["#302936","#574050","#e58a62","#483344","#201923"]}
 ];
+const moonBaseIndex = worlds.findIndex(world => world.sprite === "robot");
+const dragonSpellLimits = {easy:1,normal:2,hard:3};
+const dragonSpellIntervals = {easy:3,normal:2,hard:1};
 
 function worldIndex(wins) {
   return worlds.findLastIndex(world => wins >= world.wins);
@@ -16911,7 +16918,7 @@ function jumpWorldIndex(score) {
 }
 
 function validBackground(value, unlocked) {
-  return unlocked && Number.isInteger(value) && value >= 0 && value < worlds.length ? value : null;
+  return unlocked >= moonBaseIndex && Number.isInteger(value) && value >= 0 && value <= unlocked ? value : null;
 }
 const computerOpeners = {
   ko:["사과","바다","나비","학교","나무"],
@@ -16976,8 +16983,8 @@ function readWallet() {
     const jumpShoe = ownedShoes.includes(saved.jumpShoe) ? saved.jumpShoe : 0;
     const wins = gemAmount(saved.wins);
     const jumpBest = gemAmount(saved.jumpBest);
-    const battleBackground = validBackground(saved.battleBackground,worldIndex(wins) === worlds.length-1);
-    const jumpBackground = validBackground(saved.jumpBackground,jumpWorldIndex(jumpBest) === worlds.length-1);
+    const battleBackground = validBackground(saved.battleBackground,worldIndex(wins));
+    const jumpBackground = validBackground(saved.jumpBackground,jumpWorldIndex(jumpBest));
     return {gems:gemAmount(saved.gems) + Math.max(0, legacy-recorded), legacy:Math.max(legacy,recorded),
       gear, tiers, battleUses, wins, ownedShoes, shoeTiers, shoeUses, jumpShoe,jumpBest,battleBackground,jumpBackground};
   } catch {
@@ -17081,7 +17088,8 @@ function recordWin(amount) {
     current.wins += 1;
     const after = worldIndex(current.wins);
     if (round === match && after > before) {
-      $("worldUnlock").textContent = "새 스테이지 해금 · " + worlds[after].name + (after === worlds.length-1 ? " · 배경 선택 가능!" : "");
+      const bonus = after === moonBaseIndex ? " · 배경 선택 가능!" : worlds[after].boss ? " · 최종 보스 드래곤 등장!" : "";
+      $("worldUnlock").textContent = "새 스테이지 해금 · " + worlds[after].name + bonus;
       $("worldUnlock").hidden = false;
     }
   });
@@ -17484,8 +17492,8 @@ function replyCount(word, previous = "") {
   const letters = allowedStarts(last(word));
   const remaining = letters.reduce((total, letter) =>
     total + (starting.get(letter)?.length || 0) - (round.usedStarts.get(letter) || 0), 0);
-  const current = letters.includes(word[0]) && !round.used.has(word) ? 1 : 0;
-  const earlier = letters.includes(previous[0]) && previous !== word && !round.used.has(previous) ? 1 : 0;
+  const current = letters.includes(word[0]) && lexicon.has(word) && !round.used.has(word) ? 1 : 0;
+  const earlier = letters.includes(previous[0]) && lexicon.has(previous) && previous !== word && !round.used.has(previous) ? 1 : 0;
   return remaining - current - earlier;
 }
 
@@ -17496,6 +17504,25 @@ function familiarOptions(letter) {
 
 function cpuMayUseTrap() {
   return round.first === "cpu" || round.count > 1;
+}
+
+function dragonSpell(letter) {
+  if (!round.bossSpells || round.count < 2 || !cpuMayUseTrap() ||
+      (round.count-2) % dragonSpellIntervals[round.level] !== 0) return null;
+  const english = round.language === "en";
+  const endings = english ? ["þ","ȝ","æ"] : ["쀍","슘","륨","늄","쁨","뮴"];
+  const stems = english ? ["dragonflame","shadowcurse","abyssrune"] : ["용암룬","검은화염","시간봉인"];
+  for (const ending of endings) {
+    if (available(ending).length) continue;
+    for (const stem of stems) {
+      const word = letter + stem + ending;
+      if (!lexicon.has(word) && !round.used.has(word) && available(last(cutParts(word)[0])).length) {
+        round.bossSpells -= 1;
+        return word;
+      }
+    }
+  }
+  return null;
 }
 
 function canOpenWith(word) {
@@ -17662,12 +17689,18 @@ function showJumpBackground() {
 }
 
 function showBackgroundOptions() {
-  const battleUnlocked = worldIndex(wallet.wins) === worlds.length-1;
-  const jumpUnlocked = jumpWorldIndex(wallet.jumpBest) === worlds.length-1;
-  $("battleBackgroundControl").hidden = !battleUnlocked;
-  $("jumpBackgroundControl").hidden = !jumpUnlocked;
-  $("battleBackgroundSelect").value = wallet.battleBackground ?? "auto";
-  $("jumpBackgroundSelect").value = wallet.jumpBackground ?? "auto";
+  const unlockedStages = {battle:worldIndex(wallet.wins),jump:jumpWorldIndex(wallet.jumpBest)};
+  for (const [mode,stage] of Object.entries(unlockedStages)) {
+    const selector = $(mode + "BackgroundSelect");
+    $(mode + "BackgroundControl").hidden = stage < moonBaseIndex;
+    for (const [index,world] of worlds.entries()) {
+      const option = selector.options[index+1];
+      option.disabled = index > stage;
+      const requirement = mode === "battle" ? world.wins + "승" : index * jumpStagePoints + "점";
+      option.text = world.name + (option.disabled ? " · " + requirement + " 필요" : "");
+    }
+    selector.value = wallet[mode + "Background"] ?? "auto";
+  }
   showJumpBackground();
 }
 
@@ -17678,7 +17711,7 @@ for (const mode of ["battle","jump"]) {
     const value = selector.value === "auto" ? null : Number(selector.value);
     changeWallet(current => {
       const unlocked = mode === "battle" ? worldIndex(current.wins) : jumpWorldIndex(current.jumpBest);
-      current[mode + "Background"] = validBackground(value,unlocked === worlds.length-1);
+      current[mode + "Background"] = validBackground(value,unlocked);
     });
   });
 }
@@ -17809,11 +17842,13 @@ function start(level, first) {
   ({words:lexicon, starts:starting, commonStarts:familiarStarting} = dictionaries[selectedLanguage]);
   wallet = readWallet() ?? wallet;
   const world = worldIndex(wallet.wins);
-  round = {language:selectedLanguage, speak:false, level, first, world, background:battleBackgroundIndex(), challenge:baseChallenge[level]+world, used:new Set(), usedStarts:new Map(), previous:"", lastSpeaker:null, state:"player", count:0, attack:null, feedback:null, winner:null, cut:"", skillPending:false};
+  const background = battleBackgroundIndex();
+  round = {language:selectedLanguage, speak:false, level, first, world, background, challenge:baseChallenge[level]+world, used:new Set(), usedStarts:new Map(), previous:"", lastSpeaker:null, state:"player", count:0, attack:null, feedback:null, winner:null, cut:"", skillPending:false,bossSpells:worlds[background].boss ? dragonSpellLimits[level] : 0,lastBossSpell:false,blockedBossSpell:""};
   composing = false;
   showMatch(true);
   $("mode").textContent = (round.language === "en" ? "English · " : "난이도 ") + levels[level] + " · " + worlds[round.background].name;
   $("cpuName").textContent = worlds[round.background].monster;
+  $("cpuName").closest(".actor").dataset.boss = String(Boolean(worlds[round.background].boss));
   $("worldUnlock").hidden = true;
   $("play").hidden = $("tools").hidden = false;
   $("result").hidden = true;
@@ -17823,13 +17858,13 @@ function start(level, first) {
   $("word").lang = round.language === "en" ? "en-US" : "ko-KR";
   $("word").placeholder = round.language === "en" ? "apple" : "예: 사과";
   $("prompt").textContent = "첫 단어를 써 봐";
-  status("");
+  status(worlds[background].boss ? "최종 보스 드래곤! 드래곤만 쓰는 금지 주문을 조심해." : "");
   if (first === "cpu") {
     const openers = computerOpeners[round.language];
     const word = openers[Math.floor(Math.random() * openers.length)];
     addWord(word, "cpu");
     showPrompt(last(word));
-    status("컴퓨터가 먼저 ‘" + word + "’라고 했어.");
+    status((worlds[background].boss ? "드래곤" : "컴퓨터") + "가 먼저 ‘" + word + "’라고 했어.");
   }
   setLocks(false);
   showWallet();
@@ -17845,12 +17880,13 @@ function setLocks(busy) {
 
 function addWord(word, who) {
   round.used.add(word);
-  round.usedStarts.set(word[0], (round.usedStarts.get(word[0]) || 0) + 1);
+  if (lexicon.has(word)) round.usedStarts.set(word[0], (round.usedStarts.get(word[0]) || 0) + 1);
+  round.lastBossSpell = who === "cpu" && worlds[round.background].boss === true && !lexicon.has(word);
   round.previous = word;
   round.lastSpeaker = who;
   round.cut = "";
   round.armorHints = new Map();
-  round.attack = {who, letter:last(word), time:performance.now()};
+  round.attack = {who, letter:last(word), time:performance.now(),boss:round.lastBossSpell};
   const pitch = who === "player" ? 660 : 460;
   const rate = who === "player" ? 1.08 : .93;
   if ((soundBuffers.has("flight") && soundBuffers.has("impact")) ||
@@ -17863,8 +17899,9 @@ function addWord(word, who) {
   $(who === "cpu" ? "cpuWord" : "myWord").textContent = word;
   const entry = document.createElement("li");
   entry.dataset.who = who;
-  entry.setAttribute("aria-label", (who === "cpu" ? "컴퓨터 " : "나 ") + word);
-  entry.textContent = word;
+  if (round.lastBossSpell) entry.dataset.boss = "true";
+  entry.setAttribute("aria-label", (round.lastBossSpell ? "드래곤 금지 주문 " : who === "cpu" ? "컴퓨터 " : "나 ") + word);
+  entry.textContent = round.lastBossSpell ? "🐉 " + word : word;
   $("log").append(entry);
 }
 
@@ -17891,10 +17928,11 @@ function finish(won, blocked = false, defense = "") {
     ? (avatarProfile.name ? avatarProfile.name + " 승리!" : "플레이어 승!")
     : "컴퓨터 승리!";
   $("summary").textContent = won
-    ? (defense ? defense + " 덕분에 컴퓨터의 한방 단어를 막았어!"
+    ? (worlds[round.background].boss ? "최종 보스 드래곤 격파! " : "") +
+      (defense ? round.blockedBossSpell ? "방패로 금지 주문 ‘" + round.blockedBossSpell + "’을 막았어!" : defense + " 덕분에 컴퓨터의 한방 단어를 막았어!"
       : "컴퓨터가 첫 글자가 " + firstLetterText(last(round.previous)) + "인 단어를 찾지 못했어.")
     : blocked
-      ? "첫 글자가 " + firstLetterText(chainLetter()) + "인 단어가 남아 있지 않아."
+      ? (round.lastBossSpell ? "드래곤의 금지 주문 ‘" + round.previous + "’에 막혔어. 검이나 방패로 막을 수 있어." : "첫 글자가 " + firstLetterText(chainLetter()) + "인 단어가 남아 있지 않아.")
       : "이번 판에서 단어를 " + round.count + "개 이었어.";
   $("gemReward").hidden = !won;
   if (won) {
@@ -18134,7 +18172,9 @@ $("turn").addEventListener("submit", event => {
 
   timer = setTimeout(() => {
     const letter = last(word);
-    const answer = cpuAnswer(letter);
+    round.blockedBossSpell = "";
+    const spell = dragonSpell(letter);
+    const answer = spell || cpuAnswer(letter);
     const completeTurn = (reply,defense = "") => {
       if (!reply) return finish(true, false, defense);
       addWord(reply, "cpu");
@@ -18144,12 +18184,17 @@ $("turn").addEventListener("submit", event => {
       const rescue = blocked && canUseSword() && canContinueAfterCut(reply, gearUses("sword"));
       if (blocked && !rescue) return finish(false, true);
       showPrompt(last(reply));
-      status(blocked ? "⚔ 검 기술로 단어를 자르면 이어 갈 수 있어."
-        : (defense ? defense + " 덕분에 한방 단어를 막았어! " : "") + "컴퓨터 답은 ‘" + reply + "’. 네 차례야!");
+      status(blocked ? (round.lastBossSpell ? "🐉 드래곤 금지 주문 ‘" + reply + "’! " : "") + "⚔ 검 기술로 단어를 자르면 이어 갈 수 있어."
+        : (defense ? round.blockedBossSpell ? "방패로 금지 주문 ‘" + round.blockedBossSpell + "’을 막았어! " : defense + " 덕분에 한방 단어를 막았어! " : "") + "컴퓨터 답은 ‘" + reply + "’. 네 차례야!");
       setLocks(false);
     };
     if (gearUses("shield") > 0 && answer && replyCount(answer) === 0) {
-      spendBattleGear("shield", spent => spent ? completeTurn(cpuAnswer(letter, false),items.shield.name) : completeTurn(answer));
+      spendBattleGear("shield", spent => {
+        if (spent) {
+          round.blockedBossSpell = spell || "";
+          completeTurn(cpuAnswer(letter, false),items.shield.name);
+        } else completeTurn(answer);
+      });
     } else {
       completeTurn(answer);
     }
@@ -18286,6 +18331,33 @@ function paintTerrain(stage,context = sky) {
 }
 
 function drawNewTerrain(sprite,block) {
+  if (sprite === "dragon") {
+    block(0,0,320,112,"#211b27");
+    for (let y=0; y<94; y+=12) {
+      for (let x=-(y%24 ? 14 : 0); x<320; x+=28) {
+        block(x+1,y+1,26,10,(x+y)%3 ? "#392b3b" : "#483346");
+        block(x+2,y+2,25,2,"#594052");
+      }
+    }
+    for (const x of [35,273]) {
+      block(x-5,15,10,76,"#5f4352");
+      block(x-9,12,18,6,"#785164");
+      block(x-9,86,18,6,"#785164");
+      block(x-3,46,6,15,"#bd7850");
+      block(x-5,40,10,9,"#fa8447");
+      block(x-2,35,4,11,"#ffe094");
+    }
+    block(127,27,66,66,"#4e3347");
+    block(133,34,54,59,"#130f1c");
+    block(142,27,36,9,"#654157");
+    for (let x=138; x<189; x+=8) block(x,34,3,59,"#70434e");
+    block(0,93,320,19,"#39222b");
+    for (let x=0; x<320; x+=16) {
+      block(x,100+(x%3),10,3,"#db4f37");
+      block(x+3,101,4,2,"#ffc16a");
+    }
+    return;
+  }
   if (sprite === "wolf") {
     block(0,0,320,112,"#a8d8ef");
     block(248,12,22,22,"#f8faff");
@@ -18478,6 +18550,18 @@ const sprites = {
       "...AADCFFGGFFCDDA...","..ACADCCCCCCCCADCA..","..ACADCCEECCCCADCA..",
       "..ABACCCEECCCCABBA..","..AAACCCCCCCCAAAA..",".....ABBAABBA.......",
       ".....ADBAADBA.......","....AAAA..AAAA......"
+    ]
+  },
+  dragon:{
+    light:"#ffc16a",
+    colors:{A:"#442134",B:"#722942",C:"#b64650",D:"#ef7254",E:"#ffca70",F:"#fff0a1",G:"#261623",H:"#895064"},
+    rows:[
+      ".....E........E.....","....EE........EE....","....EA..AAAA..AE....",".....ACCCCCCCA......",
+      "....ACDDDDDDCA......","....ACFCGCGFCA......","...ACCCCCCCCCCA.....","...ACDDEEEDDCA......",
+      "A..AACCCCCCCCAA....A","AA..AABCCCCBAA...AA.","ABA..ACCCCCCA...ABA.","ABBA.ACDDDDDCA.ABBA.",
+      "ABCCABCDDDDCCACCBBA.","ABBCACCDDDDCCACCBBA.","..AAACCCCCCCCCAAA...","...AACCDDDCCCAAA....",
+      "....ACCEEEECCA......","....ACCEEEECCA......","...ACCCEEEECCCA.....","...ACCCCCCCCCCA.....",
+      "...ACCAA.AACCCA.....","...ACCA...ACCCA.....","..AAAAA...AAAAAA...."
     ]
   }
 };

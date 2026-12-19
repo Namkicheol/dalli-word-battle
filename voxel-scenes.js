@@ -7,7 +7,8 @@
     {accent:"#9bd4e5", glow:"#f0fcff"},
     {accent:"#dba963", glow:"#ffe1a2"},
     {accent:"#4bad9a", glow:"#baffec"},
-    {accent:"#9b8fc7", glow:"#cafff8"}
+    {accent:"#9b8fc7", glow:"#cafff8"},
+    {accent:"#e45438", glow:"#ffd278"}
   ];
 
   function makeScene() {
@@ -60,6 +61,71 @@
     }
   }
 
+  function dragon(scene,x,y,z) {
+    const scale = "#a83c49", ridge = "#c65751", shadow = "#60273e";
+    const wing = "#7f304f", wingEdge = "#461e35", belly = "#e99b5c";
+    const horn = "#ead6a0", claw = "#f4dfab";
+    const block = (dx,dy,dz,w,h,d,color,top) =>
+      scene.cube(x+dx,y+dy,z+dz,w,h,d,color,top);
+
+    // A thick body, raised neck and projecting muzzle form the dragon's silhouette.
+    block(0,.78,-.11,.78,.77,1.12,shadow,scale);
+    block(0,1.03,.08,.92,.66,.94,scale,ridge);
+    block(0,1.03,.56,.63,.56,.22,belly,"#ffc785");
+    block(0,1.41,.38,.65,.65,.66,scale,ridge);
+    block(0,1.75,.55,.88,.64,.72,scale,ridge);
+    block(0,1.68,.99,.72,.37,.46,ridge,"#db705c");
+    block(0,1.45,.99,.73,.12,.43,shadow);
+    block(0,1.37,.98,.69,.11,.39,scale);
+    for (const side of [-1,1]) {
+      // Forelegs, haunches and three ivory claws on each front foot.
+      block(side*.34,.42,.40,.25,.66,.28,scale,ridge);
+      block(side*.34,.10,.52,.35,.20,.43,shadow,ridge);
+      block(side*.40,.42,-.46,.38,.65,.43,scale,ridge);
+      block(side*.40,.10,-.31,.38,.18,.43,shadow);
+      for (const offset of [-.11,0,.11]) {
+        block(side*.34+offset,.075,.76,.08,.09,.12,claw);
+        block(side*.4+offset,.075,-.07,.08,.09,.13,claw);
+      }
+
+      // Hooded eyes, teeth, nostrils and stepped bone-colored horns.
+      block(side*.27,1.9,.908,.26,.19,.055,shadow);
+      block(side*.27,1.90,.941,.17,.11,.035,"#ffc243");
+      block(side*.27,1.9,.964,.046,.115,.015,"#361729");
+      block(side*.453,1.90,.60,.028,.14,.16,"#efad38");
+      block(side*.20,1.77,1.224,.11,.08,.025,"#572437");
+      block(side*.23,1.46,1.15,.10,.12,.10,horn);
+      block(side*.30,2.11,.30,.21,.24,.22,"#b77b59",horn);
+      block(side*.32,2.26,.23,.16,.20,.16,horn);
+      block(side*.35,2.39,.17,.09,.12,.10,"#fff0bc");
+
+      // The bony wing arms rise from the shoulders, then the thin membrane
+      // spreads in stepped sections toward the outer tips and trailing edge.
+      block(side*.57,1.40,-.23,.35,.32,.33,shadow,ridge);
+      block(side*.76,1.70,-.34,.32,.34,.19,wingEdge,ridge);
+      block(side*.96,1.91,-.42,.27,.31,.17,wingEdge,ridge);
+      block(side*1.19,2.07,-.48,.29,.17,.16,wingEdge,ridge);
+      block(side*1.38,2.03,-.53,.15,.14,.13,horn);
+      block(side*.74,1.49,-.39,.28,.39,.10,wing,"#c45462");
+      block(side*.98,1.59,-.46,.28,.50,.10,wing,"#c45462");
+      block(side*1.22,1.75,-.51,.26,.46,.10,"#a53f57","#d45d63");
+      block(side*.92,1.36,-.46,.12,.10,.13,wingEdge);
+      block(side*1.16,1.51,-.51,.10,.15,.13,wingEdge);
+    }
+
+    // Segmented tail and dorsal scales give the rear view real depth.
+    block(0,.66,-.78,.45,.42,.43,scale,ridge);
+    block(.08,.52,-1.08,.31,.29,.35,shadow,ridge);
+    block(.20,.42,-1.32,.23,.22,.23,scale,ridge);
+    block(.31,.50,-1.48,.18,.25,.16,shadow,ridge);
+    for (const [height,depth] of [[1.51,-.38],[1.47,-.67],[.92,-.91],[.73,-1.15]]) {
+      block(0,height,depth,.14,.19,.17,horn);
+    }
+    for (const [height,depth] of [[.82,.68],[1.02,.68],[1.22,.68]]) {
+      block(0,height,depth,.57,.045,.018,"#bd7152");
+    }
+  }
+
   function terrain(scene,world,floor,halfWidth) {
     const {cube} = scene;
     const theme = themes[world] || themes[0];
@@ -74,8 +140,12 @@
         const z = -1.55+(row+.5)*cellD;
         const sides = (col===0?1:0)|(col===columns-1?2:0)|(row===0?16:0)|(row===2?32:0);
         cube(x,-.43,z,cellW,.74,cellD,floor[0],floor[0],sides|4);
-        const ground = (row+col)%5===0 ? floor[2] : floor[1];
+        const ground = world!==7 && (row+col)%5===0 ? floor[2] : floor[1];
         cube(x,-.06,z,cellW,.12,cellD,floor[1],ground,sides|8);
+        if (world===7 && (row+col)%3===0) {
+          cube(x,.007,z-cellD*.22,cellW*.7,.022,.044,"#dd613d","#ffbc66");
+          cube(x-cellW*.28,.009,z-cellD*.12,.045,.023,cellD*.2,"#a33d39","#fa9155");
+        }
       }
     }
     const count = Math.min(14,Math.ceil(halfWidth*2));
@@ -130,6 +200,20 @@
           cube(x-.25,.89,z,.39,.045,.38,"#537bb5","#a5deee");
           cube(x+.25,.89,z,.39,.045,.38,"#537bb5","#a5deee");
           break;
+        case 7:
+          // Obsidian pillars, capstones and a glowing brazier mark the dungeon.
+          cube(x,.13,z,.91,.26,.80,"#312637","#6e4c58");
+          for (let i=0;i<4;i++) {
+            cube(x,.40+i*.31,z,.69,.29,.57,i%2 ? "#483347" : "#3d3044","#78505b");
+          }
+          cube(x,1.52,z,.90,.18,.78,"#332a3c","#805359");
+          for (const dx of [-.27,.27]) {
+            cube(x+dx,1.69,z,.22,.23,.68,"#443043","#a56b65");
+          }
+          cube(x-side*.36,.93,z+.36,.25,.22,.26,"#322333","#be6549");
+          cube(x-side*.36,1.11,z+.36,.16,.21,.16,"#e34a32","#ffac42");
+          cube(x-side*.36,1.26,z+.36,.085,.18,.085,"#ffca55","#fff39d");
+          break;
       }
       cube(x-side*.65,.09,-1.26,.25,.18,.27,theme.accent,theme.glow);
     }
@@ -139,7 +223,8 @@
     if (!width || !height || !player || !monster) return;
     const scene = makeScene();
     const {cube,text} = scene;
-    const scale = Math.min(width/6.2,height/4.45);
+    const dungeon = world===7;
+    const scale = Math.min(width/(dungeon ? 6.8 : 6.2),height/(dungeon ? 4.75 : 4.45));
     const visibleHalf = Math.max(3.05,width/scale*.49);
     terrain(scene,world,floor,visibleHalf);
     const spread = Math.min(visibleHalf-.95,width/scale*.24);
@@ -148,23 +233,41 @@
     const cpuY = Math.min(12,Math.max(-4,cpuLift))/scale;
     addSprite(scene,player,-spread,playerY,.1,pScale,.92,false,true);
     addGear(scene,player,-spread,playerY,.1,pScale,.92);
-    addSprite(scene,monster,spread,cpuY,.1,pScale,.61,true);
+    if (dungeon) dragon(scene,spread,cpuY,.1);
+    else addSprite(scene,monster,spread,cpuY,.1,pScale,.61,true);
     const age = attack ? now-attack.time : Infinity;
-    if (age>=0 && age<385) {
+    const special = dungeon && attack?.boss && attack.who==="cpu";
+    const flight = special ? 310 : 232;
+    const impact = special ? 245 : 153;
+    if (age>=0 && age<flight+impact) {
       const from = attack.who==="player" ? -spread : spread;
       const to = -from;
-      if (age<232) {
-        const t = motion ? age/232 : .65;
+      if (age<flight) {
+        const t = motion ? age/flight : .65;
         const x = from+(to-from)*t;
         const y = 1.2+.75*Math.sin(Math.PI*t);
         const color = attack.who==="player" ? "#9bc772" : "#ac84d2";
-        cube(x,y,.5,.42,.42,.42,color,"#f7e9b3");
-        text(x,y,.74,attack.letter,Math.max(10,Math.min(17,scale*.26)),"#20372f");
+        if (special) {
+          // Bright core and a stepped trail of sparks sell a fiery boss spell.
+          for (let i=3;i>=1;i--) {
+            const size = .22 + (3-i)*.07;
+            cube(x+i*.18,y+.08*Math.sin(age*.03+i),.50,size,size,size,i%2 ? "#e54a35" : "#ff9a44");
+          }
+          cube(x,y,.5,.62,.62,.52,"#df3d2e","#ff7b3a");
+          cube(x,y,.76,.36,.36,.065,"#ffd16b","#fff3b2");
+          text(x,y,.82,attack.letter,Math.max(12,Math.min(20,scale*.30)),"#532c31");
+        } else {
+          cube(x,y,.5,.42,.42,.42,color,"#f7e9b3");
+          text(x,y,.74,attack.letter,Math.max(10,Math.min(17,scale*.26)),"#20372f");
+        }
       } else {
-        const t = (age-232)/153;
-        for (let i=0;i<6;i++) {
-          const a = i*Math.PI/3;
-          cube(to+Math.cos(a)*t*.8,1.06+Math.sin(a)*t*.7,.5+.12*i,.12,.12,.12,gold);
+        const t = (age-flight)/impact;
+        const count = special ? 14 : 6;
+        for (let i=0;i<count;i++) {
+          const a = i*Math.PI*2/count;
+          const size = special ? .19*(1-t*.65) : .12;
+          cube(to+Math.cos(a)*t*(special ? 1.3 : .8),1.06+Math.sin(a)*t*(special ? 1.1 : .7),
+            .5+.12*(i%6),size,size,size,special ? ["#ff5239","#ffd366","#fa8d3b"][i%3] : gold);
         }
       }
     }
@@ -181,7 +284,7 @@
     }
     if (winner==="player" || winner==="cpu") {
       const x = winner==="player" ? -spread : spread;
-      const y = (winner==="player" ? player.height : monster.height)*pScale+.23;
+      const y = (winner==="cpu" && dungeon ? 2.50 : (winner==="player" ? player.height : monster.height)*pScale)+.23;
       cube(x,y,.08,.7,.16,.3,"#e8b952",gold);
       for (const dx of [-.27,0,.27]) cube(x+dx,y+.15,.08,.16,.18,.26,gold,"#fff5b4");
     }
