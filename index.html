@@ -245,6 +245,35 @@ html.keyboard-open .shell{
   .keyboard-open #submit{padding-inline:9px}
   .keyboard-open .actor span,.keyboard-open .actor b{display:block;margin:0}
 }
+#jumpKeyboardDone{display:none}
+html.jump-keyboard-open .shell{
+  position:fixed;z-index:2;inset:auto;top:var(--visible-top);left:var(--visible-left);
+  width:var(--visible-width);height:var(--visible-height);overflow:hidden;box-shadow:none
+}
+.jump-keyboard-open #jumpMenu{
+  height:100%;display:grid;grid-template-rows:auto minmax(78px,1fr) auto;
+  gap:5px;padding:5px 8px 8px;border-top:0;overflow-y:auto;overscroll-behavior:contain
+}
+.jump-keyboard-open .jump-header{grid-column:1/-1;gap:5px}
+.jump-keyboard-open #jumpTitle,
+.jump-keyboard-open #jumpEquipment,
+.jump-keyboard-open #jumpWorldLabel,
+.jump-keyboard-open #jumpBackgroundControl,
+.jump-keyboard-open .jump-controls{display:none}
+.jump-keyboard-open #jumpKeyboardDone{display:block;min-height:30px;padding:2px 9px;font-size:.8rem}
+.jump-keyboard-open .jump-sky{height:100%;min-height:0;--island-bottom:11px}
+.jump-keyboard-open .jump-island{height:30px;box-shadow:inset 0 -5px #0003,0 4px var(--island-earth,#704c32),0 7px var(--island-shadow,#49372b)}
+.jump-keyboard-open #jumpAvatar{width:27px;height:31px;margin-left:-13.5px;bottom:calc(var(--island-bottom) + 30px)}
+.jump-keyboard-open .jump-instruction{margin:0 0 3px;font-size:.85rem}
+.jump-keyboard-open #jumpForm{margin-top:0}
+.jump-keyboard-open #jumpStatus{margin:4px 0 0;font-size:.8rem}
+@media(min-width:600px){
+  .jump-keyboard-open #jumpMenu{
+    grid-template-columns:minmax(0,1fr) minmax(0,.8fr);grid-template-rows:auto minmax(78px,1fr);
+    column-gap:10px
+  }
+  .jump-keyboard-open .jump-sky + div{align-self:center;min-width:0}
+}
 </style>
 </head>
 <body>
@@ -298,6 +327,7 @@ html.keyboard-open .shell{
         <span class="jump-score"><output id="jumpScore">0</output>점 <small id="jumpDistance">0칸 이동</small></span>
         <span class="jump-world-label" id="jumpWorldLabel"></span>
         <label id="jumpBackgroundControl" class="world-select" hidden>배경 선택 <select id="jumpBackgroundSelect"></select></label>
+        <button id="jumpKeyboardDone" class="flat" type="button">키보드 닫기</button>
       </div>
       <div class="jump-sky" aria-hidden="true">
         <canvas id="jumpTerrain" width="320" height="112"></canvas>
@@ -17115,7 +17145,9 @@ if (viewport) {
   let baseline = Math.max(window.innerHeight, viewport.height);
   let layoutWidth = root.clientWidth;
   const resizeGame = () => {
-    const typing = document.activeElement === $("word");
+    const battleTyping = document.activeElement === $("word");
+    const jumpTyping = document.activeElement === $("jumpInput");
+    const typing = battleTyping || jumpTyping;
     if (!typing || root.clientWidth !== layoutWidth) {
       layoutWidth = root.clientWidth;
       baseline = Math.max(window.innerHeight, viewport.height, root.clientHeight);
@@ -17124,13 +17156,17 @@ if (viewport) {
     root.style.setProperty("--visible-width", Math.floor(viewport.width) + "px");
     root.style.setProperty("--visible-top", Math.round(viewport.offsetTop) + "px");
     root.style.setProperty("--visible-left", Math.round(viewport.offsetLeft) + "px");
-    root.classList.toggle("keyboard-open", typing && viewport.height < baseline - 110);
+    const keyboardVisible = viewport.height < baseline - 110;
+    root.classList.toggle("keyboard-open", battleTyping && keyboardVisible);
+    root.classList.toggle("jump-keyboard-open", jumpTyping && keyboardVisible);
   };
   viewport.addEventListener("resize", resizeGame);
   viewport.addEventListener("scroll", resizeGame);
   window.addEventListener("resize", resizeGame);
   $("word").addEventListener("focus", () => requestAnimationFrame(resizeGame));
   $("word").addEventListener("blur", () => requestAnimationFrame(resizeGame));
+  $("jumpInput").addEventListener("focus", () => requestAnimationFrame(resizeGame));
+  $("jumpInput").addEventListener("blur", () => requestAnimationFrame(resizeGame));
   const keepEntryFocused = event => {
     if (root.classList.contains("keyboard-open") && event.target.closest("button")) {
       event.preventDefault();
@@ -17140,6 +17176,15 @@ if (viewport) {
   $("gemShopButton").addEventListener("pointerdown", keepEntryFocused);
   $("keyboardDone").addEventListener("click", () => {
     $("word").blur();
+    resizeGame();
+  });
+  $("jumpMenu").addEventListener("pointerdown", event => {
+    if (root.classList.contains("jump-keyboard-open") && event.target.closest("button")) {
+      event.preventDefault();
+    }
+  });
+  $("jumpKeyboardDone").addEventListener("click", () => {
+    $("jumpInput").blur();
     resizeGame();
   });
   resizeGame();
