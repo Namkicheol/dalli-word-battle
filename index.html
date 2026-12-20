@@ -67,6 +67,11 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align
 .avatar-dialog{width:min(610px,calc(100% - 20px));max-height:calc(100dvh - 20px)}
 .avatar-dialog .shop-heading{margin-bottom:11px}
 .avatar-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:15px}
+.avatar-presets{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.avatar-preset{display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:56px;padding:4px 3px;font-size:.75rem}
+.avatar-preset canvas{width:40px;height:46px;flex:0 0 40px;image-rendering:pixelated;pointer-events:none}
+.avatar-preset[aria-pressed="true"]{background:#355b32;border-color:#a7e379;color:#eff9e7}
+@media(max-width:400px){.avatar-preset{flex-direction:column;gap:0}}
 .avatar-board{position:relative;box-sizing:content-box;width:min(100%,266px,calc((100dvh - 118px) * .8695));
   margin-inline:auto;aspect-ratio:20/23;border:2px solid #789575;background:#263d34;
   background-image:conic-gradient(#304a40 25%,transparent 0 50%,#304a40 0 75%,transparent 0);
@@ -562,6 +567,11 @@ WordNet was used to help with the initial POS assignment:
       <button id="avatarClose" class="flat" type="button">닫기</button>
     </div>
     <div id="avatarDrawing" class="avatar-layout">
+      <div class="avatar-presets" id="avatarPresets" role="group" aria-label="기본 캐릭터 선택">
+        <button id="avatarReset" class="flat avatar-preset" type="button" data-avatar-preset="curly" aria-pressed="true"><canvas width="20" height="23" aria-hidden="true"></canvas><span>뽀글머리</span></button>
+        <button class="flat avatar-preset" type="button" data-avatar-preset="girl" aria-pressed="false"><canvas width="20" height="23" aria-hidden="true"></canvas><span>소녀</span></button>
+        <button class="flat avatar-preset" type="button" data-avatar-preset="dragon" aria-pressed="false"><canvas width="20" height="23" aria-hidden="true"></canvas><span>꼬마 드래곤</span></button>
+      </div>
       <div class="avatar-studio">
         <div class="avatar-faces" id="avatarFaces" role="group" aria-label="색칠할 캐릭터 방향">
           <button class="flat" type="button" data-face="front" aria-pressed="true">앞</button>
@@ -586,7 +596,6 @@ WordNet was used to help with the initial POS assignment:
           <button id="avatarErase" class="flat" type="button" aria-pressed="false">지우개</button>
           <button id="avatarUndo" class="flat" type="button">되돌리기</button>
           <button id="avatarClear" class="flat" type="button">새로 그리기</button>
-          <button id="avatarReset" class="flat" type="button">기본 모습</button>
         </div>
         <button id="avatarSave" class="pixel" type="button">저장하고 적용</button>
         <p id="avatarStatus" role="status"></p>
@@ -17276,15 +17285,19 @@ function configureAudioSession(type) {
 }
 
 function mediaAudio(name) {
-  audioAssets ??= JSON.parse($("game-audio").textContent);
-  const format = name === "music" ? "mpeg" : "wav";
-  const element = new Audio("data:audio/" + format + ";base64," + audioAssets[name]);
+  let source = "fireworks.wav";
+  if (name !== "firework") {
+    audioAssets ??= JSON.parse($("game-audio").textContent);
+    const format = name === "music" ? "mpeg" : "wav";
+    source = "data:audio/" + format + ";base64," + audioAssets[name];
+  }
+  const element = new Audio(source);
   element.preload = "auto";
   return element;
 }
 
 function playMobileEffect(name, volume, delay, rate) {
-  if (!appleMobileAudio || name === "music") return false;
+  if ((!appleMobileAudio && name !== "firework") || name === "music") return false;
   if (!mobileEffects.has(name)) mobileEffects.set(name,mediaAudio(name));
   const element = mobileEffects.get(name);
   const play = () => {
@@ -17342,6 +17355,12 @@ function primeSound() {
       },() => {});
       decoding?.catch(() => {});
     }
+    fetch("fireworks.wav").then(response => {
+      if (!response.ok) throw new Error("firework audio unavailable");
+      return response.arrayBuffer();
+    }).then(bytes => context.decodeAudioData(bytes)).then(buffer => {
+      if (audio === context) soundBuffers.set("firework",buffer);
+    }).catch(() => {});
   }
   return resumed;
 }
@@ -17917,6 +17936,9 @@ function finish(won, blocked = false, defense = "") {
   if (won) {
     if (!playSound("victory", .48, .31)) {
       soundEffect([[523,.31,.12,.075],[659,.43,.12,.075],[784,.55,.27,.085]]);
+    }
+    if (worlds[round.background].boss && !playSound("firework",.52,.42)) {
+      playMobileEffect("firework",.52,.42,1);
     }
   } else {
     soundEffect([[392,.31,.13,.07],[330,.44,.13,.07],[262,.57,.22,.08]]);
@@ -18576,6 +18598,35 @@ const avatarStampContext = avatarStamp.getContext("2d");
 const avatarDefault = sprites.player.rows.flatMap(row => Array.from(
   {length:avatarWidth}, (_, x) => sprites.player.colors[row[x]] || ""
 ));
+function avatarTemplate(rows,palette) {
+  return rows.flatMap(row => {
+    const offset = Math.floor((avatarWidth-row.length)/2);
+    return Array.from({length:avatarWidth},(_,x) => palette[row[x-offset]] || "");
+  });
+}
+const avatarPresets = {
+  curly:avatarDefault,
+  girl:avatarTemplate([
+    "HHHHHHHH","HHBBBBBBHH","HHBHHHHBHHHH","HHBBHHBBHHHH","HHHSSSSSSHHH",
+    "HHSSSSSSSSHH","HHSESSSESSHH","HHSSRSSRSSHH","HHSSSSSSSSHH","HHHSSSSSSHHH",
+    "HHHSSSSSSHHH","HHHHSSSSHHHH","HHVPPPPPPVHH","HVPPPPPPPPVH",
+    "SVVPPWPPVVS","SSVPPWPPVSS","SSVVPPPPVVSS","VVVVVVVVVV","VVVVVVVVVV",
+    "VVVVVVVVVV","SSS..SSS","QQQ..QQQ","QQQQ..QQQQ"
+  ],{H:"#9f5d68",B:"#d39189",S:"#f7cb9b",E:"#352c43",R:"#e88c94",
+    V:"#7952a8",P:"#c395ed",W:"#ffe7a3",Q:"#568a9c"}),
+  dragon:avatarTemplate([
+    "E......E","EE....EE","EETTTTEE","TTGGGGTT","TGGGGGGGGT",
+    "TGYGGGGYGT","TGYDGGDYGT","TGGGGGGGGT","TGGLLLLGGT","TGFLLLLFGT",
+    "TTGGGGGGTT","WTGGGGGGTW","WWTGGGGGGTWW","WWWTGLLLLGTWWW",
+    "WMWTGLLLLGTWMW","WWWTGLLLLGTWWW","W..TGLLLLGT..W","TGGLLLLGGTT",
+    "TTGGLLGGTTE","TTGGGGGGTTEE","TTT..TTTT","TGG..GGT","FFFF..FFFF"
+  ],{T:"#a83c49",G:"#c65751",L:"#e99b5c",W:"#7f304f",M:"#a53f57",
+    E:"#ead6a0",F:"#f4dfab",Y:"#ffc243",D:"#361729"})
+};
+function matchingAvatarPreset(colors) {
+  return Object.keys(avatarPresets).find(id => avatarPresets[id].every((color,index) => color === colors[index]));
+}
+const avatarPresetViews = new Map();
 const avatarColors = {
   "먹색":"#22243c", "흰색":"#ffffff", "밤색":"#60372d", "갈색":"#9e5b36",
   "살구색":"#ffe0aa", "분홍색":"#ff91ae", "빨강":"#e74b57", "주황":"#ffae43",
@@ -18668,6 +18719,8 @@ function chooseAvatarColor(color) {
 
 function showAvatarDraft() {
   paintAvatar(avatarContext,avatarFace === "front" ? avatarDraft : avatarSideDraft[avatarFace]);
+  const preset = matchingAvatarPreset(avatarDraft);
+  for (const button of $("avatarPresets").children) button.setAttribute("aria-pressed",String(button.dataset.avatarPreset === preset));
   $("avatarUndo").disabled = avatarUndo.length === 0;
   $("avatarStatus").textContent = "";
   renderAvatarVoxel();
@@ -18752,6 +18805,7 @@ $("avatarButton").addEventListener("click", () => {
   showAvatarNameStep(false);
   setAvatarCursor(0,0);
   $("avatarEditor").showModal();
+  renderAvatarPresets();
   showAvatarFace("front");
 });
 $("avatarFaces").addEventListener("click", event => {
@@ -18773,9 +18827,11 @@ $("avatarClear").addEventListener("click", () => {
   (avatarFace === "front" ? avatarDraft : avatarSideDraft[avatarFace]).fill("");
   showAvatarDraft();
 });
-$("avatarReset").addEventListener("click", () => {
+$("avatarPresets").addEventListener("click", event => {
+  const button = event.target.closest("[data-avatar-preset]");
+  if (!button) return;
   rememberAvatarDraft();
-  avatarDraft = avatarDefault.slice();
+  avatarDraft = avatarPresets[button.dataset.avatarPreset].slice();
   for (const colors of Object.values(avatarSideDraft)) colors.fill("");
   showAvatarFace("front");
 });
@@ -19094,7 +19150,7 @@ function drawArena(now) {
 function voxelPlayer(colors,faces = avatarProfile.faces) {
   return {colors,width:avatarWidth,height:avatarHeight,
     backColors:faces?.back,leftColors:faces?.left,rightColors:faces?.right,
-    outlineFree:avatarProfile.colors === null};
+    outlineFree:Boolean(matchingAvatarPreset(colors))};
 }
 
 const voxelMonsters = Object.fromEntries(Object.entries(sprites).map(([name,sprite]) =>
@@ -19200,8 +19256,25 @@ function renderAvatarVoxel() {
   VoxelScenes.avatar(avatarVoxelView,{
     width:canvas.clientWidth,height:canvas.clientHeight,colors:avatarDraft,
     backColors:avatarSideDraft.back,leftColors:avatarSideDraft.left,rightColors:avatarSideDraft.right,
-    outlineFree:avatarDraft.every((color,index) => color === avatarDefault[index])
+    outlineFree:Boolean(matchingAvatarPreset(avatarDraft))
   });
+}
+
+function renderAvatarPresets() {
+  for (const button of $("avatarPresets").children) {
+    const colors = avatarPresets[button.dataset.avatarPreset];
+    const canvas = button.querySelector("canvas");
+    if (!window.Voxel3D || !window.VoxelScenes) {
+      paintAvatar(canvas.getContext("2d"),colors);
+      continue;
+    }
+    if (!avatarPresetViews.has(canvas)) {
+      const view = new Voxel3D.View(canvas,{yaw:.38,pitch:.15});
+      canvas.style.touchAction = "auto";
+      avatarPresetViews.set(canvas,view);
+    }
+    VoxelScenes.avatar(avatarPresetViews.get(canvas),{width:canvas.clientWidth,height:canvas.clientHeight,colors,outlineFree:true});
+  }
 }
 
 if (window.Voxel3D && window.VoxelScenes) {
