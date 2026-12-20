@@ -25,10 +25,43 @@
 
   function addSprite(scene,sprite,x,y,z,scale,depth,flip=false,bodyVolume=false,forwardArms=0) {
     if (!sprite?.colors?.length) return;
-    const {colors,width,height,backColors,leftColors,rightColors,outlineFree=false} = sprite;
+    const {colors,width,height,backColors,leftColors,rightColors,extraFaces,outlineFree=false} = sprite;
     scene.boxes.push(...Voxel3D.sprite(colors,width,height,{
-      x,y,z,scale,depth,flip,backColors,leftColors,rightColors,bodyVolume,forwardArms,outlineFree
+      x,y,z,scale,depth,flip,backColors,leftColors,rightColors,extraFaces,bodyVolume,forwardArms,outlineFree
     }));
+  }
+
+  function addCape(scene,player,x,y,z,scale,depth,flutter=0) {
+    if (player.outfit?.cape !== "redCape") return;
+    const red = "#c73541", highlight = "#ed5254", fold = "#98243b";
+    const neck = y+(player.height-12)*scale;
+
+    // The shoulder drapes attach the cape to the upper torso. Below them,
+    // progressively wider fabric sections hang behind the body and armor.
+    for (const side of [-1,1]) {
+      scene.cube(x+side*4.2*scale,neck-.25*scale,z-.06*depth,
+        1.5*scale,.65*scale,depth*1.05,red,highlight);
+    }
+    const sections = [
+      {width:9.3,height:1.5,offset:.66},
+      {width:10.5,height:2.5,offset:.74},
+      {width:11.7,height:2.8,offset:.84},
+      {width:13.1,height:2.2,offset:.94}
+    ];
+    let top = neck;
+    for (const [index,section] of sections.entries()) {
+      const width = section.width*scale;
+      const height = section.height*scale;
+      const back = z-depth*(section.offset+index*.032*flutter);
+      const centerY = top-height/2;
+      scene.cube(x,centerY,back,width,height,depth*.21,red,highlight);
+      // Raised fabric folds catch the light on both sides of the back.
+      for (const side of [-1,1]) {
+        scene.cube(x+side*width*.36,centerY,back-depth*.09,
+          width*.16,height,depth*.10,fold,red);
+      }
+      top -= height;
+    }
   }
 
   function addGear(scene,player,x,y,z,scale,depth) {
@@ -232,6 +265,7 @@
     const playerY = Math.min(12,Math.max(-4,playerLift))/scale;
     const cpuY = Math.min(12,Math.max(-4,cpuLift))/scale;
     addSprite(scene,player,-spread,playerY,.1,pScale,.92,false,true);
+    addCape(scene,player,-spread,playerY,.1,pScale,.92);
     addGear(scene,player,-spread,playerY,.1,pScale,.92);
     if (dungeon) dragon(scene,spread,cpuY,.1);
     else addSprite(scene,monster,spread,cpuY,.1,pScale,.61,true);
@@ -333,11 +367,12 @@
     // swing visibly upward at the crest of each consecutive hop.
     const forwardArms = jumping ? Math.sin(Math.PI/2*lift/peak) : 0;
     addSprite(scene,player,0,lift,0,bodyScale,spriteHeight*.44,false,true,forwardArms);
+    addCape(scene,player,0,lift,0,bodyScale,spriteHeight*.44,forwardArms);
     addGear(scene,player,0,lift,0,bodyScale,spriteHeight*.44);
     view.render({boxes:scene.boxes,billboards:scene.billboards,target:[0,spriteHeight*.33,0],scale:1});
   }
 
-  function avatar(view,{width,height,colors,backColors,leftColors,rightColors,outlineFree=false}) {
+  function avatar(view,{width,height,colors,backColors,leftColors,rightColors,extraFaces,outlineFree=false,outfit}) {
     if (!width || !height) return;
     const scene = makeScene();
     const {cube} = scene;
@@ -348,7 +383,8 @@
         cube((col-1.5)*5.5,-.18,(row-1)*5,5.5,.36,5,"#487c62","#b5de9f",sides|8);
       }
     }
-    addSprite(scene,{colors,width:20,height:23,backColors,leftColors,rightColors,outlineFree},0,0,0,1,11.5,false,true);
+    addSprite(scene,{colors,width:20,height:23,backColors,leftColors,rightColors,extraFaces,outlineFree},0,0,0,1,11.5,false,true);
+    addCape(scene,{height:23,outfit},0,0,0,1,11.5);
     const scale = Math.min(width/29,height/31);
     view.render({boxes:scene.boxes,billboards:scene.billboards,target:[0,10.4,0],scale});
   }

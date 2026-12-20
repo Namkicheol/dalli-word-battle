@@ -132,6 +132,18 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align
 .avatar-library-list{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,calc((100% - 12px)/3));gap:6px;overflow-x:auto;scroll-snap-type:x proximity;padding:2px}
 .avatar-library-list button{scroll-snap-align:start}
 .avatar-library-list button span{min-width:0;max-width:100%;overflow-wrap:anywhere;line-height:1.2}
+.clothing-open{display:flex;align-items:center;justify-content:center;gap:6px}
+.shirt-symbol{display:inline-block;width:22px;height:20px;background:#a8e18a;clip-path:polygon(0 22%,27% 0,40% 13%,60% 13%,73% 0,100% 22%,82% 53%,73% 47%,73% 100%,27% 100%,27% 47%,18% 53%)}
+.clothing-shop{width:min(580px,calc(100% - 20px));max-height:min(92svh,660px)}
+.clothing-shop .shop-heading{position:sticky;top:0;background:#182719;z-index:2;padding-bottom:6px}
+.clothing-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;list-style:none;padding:0;margin:10px 0}
+.clothing-card{min-width:0;display:grid;grid-template-columns:48px minmax(0,1fr);align-items:center;gap:8px;background:#293c2c;border:2px solid #688a5d;padding:8px}
+.clothing-card canvas{width:48px;height:48px;image-rendering:pixelated;pointer-events:none}
+.clothing-card strong{display:block;font-size:.9rem}
+.clothing-card small{display:block;font-size:.73rem;color:#bcd7ac}
+.clothing-card button{grid-column:1/-1;width:100%;min-height:38px;padding:4px}
+.clothing-card[data-equipped="true"]{border-color:#a6e97e;background:#3a5637}
+@media(max-width:380px){.clothing-card{grid-template-columns:38px minmax(0,1fr);gap:5px;padding:6px}.clothing-card canvas{width:38px;height:38px}}
 @media(max-width:400px){.avatar-preset{flex-direction:column;gap:0}}
 .avatar-board{position:relative;box-sizing:content-box;width:min(100%,266px,calc((100dvh - 118px) * .8695));
   margin-inline:auto;aspect-ratio:20/23;border:2px solid #789575;background:#263d34;
@@ -672,6 +684,7 @@ WordNet was used to help with the initial POS assignment:
         <p id="avatarHelp">방향과 색을 고르고 칸을 누르거나 쓸어 그려 봐. 키보드로도 색칠할 수 있어.</p>
         <div id="avatarPalette" class="avatar-palette" role="group" aria-label="색상 팔레트"></div>
         <div class="avatar-actions">
+          <button id="clothingOpen" class="flat clothing-open" type="button" aria-haspopup="dialog"><span class="shirt-symbol" aria-hidden="true"></span>의상샵</button>
           <span class="flat avatar-color">색 고르기<input id="avatarPick" type="color" value="#ffae43" aria-label="원하는 색 고르기"></span>
           <button id="avatarErase" class="flat" type="button" aria-pressed="false">지우개</button>
           <button id="avatarUndo" class="flat" type="button">되돌리기</button>
@@ -690,6 +703,15 @@ WordNet was used to help with the initial POS assignment:
         <button class="pixel" type="submit">이름 저장</button>
       </div>
     </form>
+  </dialog>
+  <dialog id="clothingShop" class="shop-dialog clothing-shop" aria-labelledby="clothingTitle">
+    <div class="shop-heading">
+      <h2 id="clothingTitle">의상샵</h2>
+      <button id="clothingClose" class="flat" type="button">닫기</button>
+    </div>
+    <p class="shop-balance">보석 <span id="clothingBalance">0</span>개</p>
+    <ul id="clothingList" class="clothing-list"></ul>
+    <p id="clothingStatus" role="status">한 번 구매하면 계속 입을 수 있어.</p>
   </dialog>
   <dialog id="shop" class="shop-dialog" aria-labelledby="shopTitle">
     <div class="shop-heading">
@@ -16836,8 +16858,8 @@ zinc zincked zincking zincs zine zines zinfandel zing zinged zinger zingers zing
 zircon zirconium zircons zit zither zithers ziti zits zloty zlotys zodiac zodiacal zodiacs zombie zombielike zombies zonal zonally zone zoned zones zoning zonked zoo zookeeper zookeepers zoological zoologically zoologist zoologists
 zoology zoom zoomed zooming zooms zoophyte zoophytes zoophytic zooplankton zoos zorch zoster zounds zucchini zucchinis zwieback zydeco zygote zygotes zygotic zymurgy
 </script>
-<script src="voxel3d.js?v=20261220-arms"></script>
-<script src="voxel-scenes.js?v=20261220-arms"></script>
+<script src="voxel3d.js?v=20261220-outfits"></script>
+<script src="voxel-scenes.js?v=20261220-outfits"></script>
 <script>
 const koreanGameWords = [
   "돈육","돈가스","돈지갑","돈다발","돈주머니",
@@ -17022,6 +17044,14 @@ const items = {
   armor:{name:"갑옷",price:12},
   shield:{name:"방패",price:8}
 };
+const clothingItems = {
+  redCape:{name:"빨간 망토",slot:"cape",price:10,base:"#cc434b",trim:"#8f3041",light:"#ff8580"},
+  longTee:{name:"긴팔티",slot:"shirt",price:6,base:"#55a6d8",trim:"#397eae",light:"#a7dcf6"},
+  shortTee:{name:"반팔티",slot:"shirt",price:4,base:"#efbd55",trim:"#c58c35",light:"#ffe39a"},
+  jeans:{name:"청바지",slot:"pants",price:6,base:"#3f76ae",trim:"#28537d",light:"#86b9dc"},
+  shorts:{name:"반바지",slot:"pants",price:4,base:"#c99a63",trim:"#9a704b",light:"#f0c894"},
+  longPants:{name:"긴바지",slot:"pants",price:5,base:"#66785e",trim:"#414e3e",light:"#9cac87"}
+};
 const maxGearTier = 3;
 const jumpShoePrices = {1:4,2:8,3:12};
 const jumpShoeColors = {
@@ -17043,7 +17073,7 @@ function readWallet() {
   try {
     const legacy = gemAmount(Number(localStorage.getItem(legacyGemKey)));
     const saved = JSON.parse(localStorage.getItem(walletKey));
-    if (!saved) return {gems:legacy, legacy, gear:{}, tiers:{}, battleUses:{}, wins:0, ownedShoes:[], shoeTiers:{}, shoeUses:{}, jumpShoe:0,jumpBest:0,battleBackground:null,jumpBackground:null};
+    if (!saved) return {gems:legacy, legacy, gear:{}, tiers:{}, battleUses:{}, wins:0, ownedShoes:[], ownedClothes:[], shoeTiers:{}, shoeUses:{}, jumpShoe:0,jumpBest:0,battleBackground:null,jumpBackground:null};
     const recorded = gemAmount(saved.legacy);
     const gear = {};
     const tiers = {};
@@ -17059,6 +17089,7 @@ function readWallet() {
       }
     }
     const ownedShoes = Array.isArray(saved.ownedShoes) ? [1,2,3].filter(tier => saved.ownedShoes.includes(tier)) : [];
+    const ownedClothes = Array.isArray(saved.ownedClothes) ? Object.keys(clothingItems).filter(id => saved.ownedClothes.includes(id)) : [];
     const shoeTiers = {};
     const shoeUses = {};
     for (const shoe of ownedShoes) {
@@ -17074,13 +17105,13 @@ function readWallet() {
     const battleBackground = validBackground(saved.battleBackground,worldIndex(wins));
     const jumpBackground = validBackground(saved.jumpBackground,jumpWorldIndex(jumpBest));
     return {gems:gemAmount(saved.gems) + Math.max(0, legacy-recorded), legacy:Math.max(legacy,recorded),
-      gear, tiers, battleUses, wins, ownedShoes, shoeTiers, shoeUses, jumpShoe,jumpBest,battleBackground,jumpBackground};
+      gear, tiers, battleUses, wins, ownedShoes, ownedClothes, shoeTiers, shoeUses, jumpShoe,jumpBest,battleBackground,jumpBackground};
   } catch {
     return null;
   }
 }
 
-let wallet = readWallet() ?? {gems:0, legacy:0, gear:{}, tiers:{}, battleUses:{}, wins:0, ownedShoes:[], shoeTiers:{}, shoeUses:{}, jumpShoe:0,jumpBest:0,battleBackground:null,jumpBackground:null};
+let wallet = readWallet() ?? {gems:0, legacy:0, gear:{}, tiers:{}, battleUses:{}, wins:0, ownedShoes:[], ownedClothes:[], shoeTiers:{}, shoeUses:{}, jumpShoe:0,jumpBest:0,battleBackground:null,jumpBackground:null};
 let round;
 let mapMode = "battle";
 function showWallet() {
@@ -17147,6 +17178,7 @@ function showWallet() {
   drawJumpAvatar();
   showBackgroundOptions();
   renderShopIcons();
+  renderClothingShop();
 }
 
 window.addEventListener("storage", event => {
@@ -18835,6 +18867,7 @@ function matchingAvatarPreset(colors) {
   return Object.keys(avatarPresets).find(id => avatarPresets[id].every((color,index) => color === colors[index]));
 }
 const avatarPresetViews = new WeakMap();
+const clothingViews = new WeakMap();
 const avatarColors = {
   "먹색":"#22243c", "흰색":"#ffffff", "밤색":"#60372d", "갈색":"#9e5b36",
   "살구색":"#ffe0aa", "분홍색":"#ff91ae", "빨강":"#e74b57", "주황":"#ffae43",
@@ -18843,6 +18876,8 @@ const avatarColors = {
 let {profile:avatarProfile,library:avatarLibrary} = readAvatarState();
 let avatarDraft = [];
 let avatarSideDraft = {};
+let avatarExtraDraft = {};
+let avatarDraftOutfit = {};
 let avatarDraftId = null;
 let avatarFace = "front";
 let avatarBoardCells = null;
@@ -18857,16 +18892,24 @@ function validAvatarColors(colors) {
     colors.every(color => typeof color === "string" && (color === "" || /^#[0-9a-f]{6}$/i.test(color)));
 }
 
+function validOutfit(saved) {
+  return Object.fromEntries(["cape","shirt","pants"].flatMap(slot =>
+    clothingItems[saved?.[slot]]?.slot === slot ? [[slot,saved[slot]]] : []));
+}
+
 function decodeAvatar(saved) {
   const name = typeof saved?.name === "string" ? saved.name.trim().slice(0,20) : "";
   const colors = Array.isArray(saved) ? saved : saved?.colors;
   const faces = {};
+  const extras = {};
   for (const face of ["back","left","right"]) {
     const side = saved?.faces?.[face];
     if (validAvatarColors(side)) faces[face] = side;
+    const extra = saved?.extras?.[face];
+    if (validAvatarColors(extra)) extras[face] = extra;
   }
   return {id:typeof saved?.id === "string" && saved.id ? saved.id : null,name,
-    colors:validAvatarColors(colors) && colors.some(Boolean) ? colors : null,faces};
+    colors:validAvatarColors(colors) && colors.some(Boolean) ? colors : null,faces,extras,outfit:validOutfit(saved?.outfit)};
 }
 
 function readAvatarState() {
@@ -18892,7 +18935,7 @@ function paintAvatar(context, colors) {
 }
 
 function showAvatar() {
-  const colors = avatarProfile.colors || avatarDefault;
+  const colors = dressedAvatar(avatarProfile.colors || avatarDefault,avatarProfile.faces,avatarProfile.outfit,avatarProfile.extras).colors;
   $("playerName").textContent = avatarProfile.name || "나";
   $("avatarButton").title = avatarProfile.name ? avatarProfile.name + " 꾸미기" : "내 캐릭터 꾸미기";
   paintAvatar(avatarStampContext,colors);
@@ -18940,7 +18983,8 @@ function chooseAvatarColor(color) {
 function avatarBoardSurface() {
   if (avatarFace === "front") return {colors:avatarDraft,cells:null};
   const draft = avatarSideDraft[avatarFace];
-  if (!window.Voxel3D) return {colors:draft,cells:null};
+  const extras = avatarExtraDraft[avatarFace];
+  if (!window.Voxel3D) return {colors:draft.map((color,index)=>extras[index] || color),cells:null};
   const size = avatarWidth*avatarHeight;
   const colors = Array(size).fill("");
   const cells = Array.from({length:size},() => []);
@@ -18980,6 +19024,7 @@ function avatarBoardSurface() {
       }
     }
   }
+  for (const [index,color] of extras.entries()) if (color) colors[index] = color;
   return {colors,cells};
 }
 
@@ -19000,6 +19045,8 @@ function rememberAvatarDraft() {
   avatarUndo.push({
     front:avatarDraft.slice(),
     sides:Object.fromEntries(Object.entries(avatarSideDraft).map(([face,colors]) => [face,colors.slice()])),
+    extras:Object.fromEntries(Object.entries(avatarExtraDraft).map(([face,colors]) => [face,colors.slice()])),
+    outfit:{...avatarDraftOutfit},
     face:avatarFace,id:avatarDraftId,name:$("avatarName").value
   });
 }
@@ -19011,7 +19058,7 @@ function showAvatarFace(face, rotate = true) {
   }
   $("avatarHelp").textContent = face === "front"
     ? "방향과 색을 고르고 칸을 누르거나 쓸어 그려 봐. 키보드로도 색칠할 수 있어."
-    : "이 방향에서 보이는 칸을 칠해 봐. 지우면 기본 색으로 돌아와.";
+    : "이 방향의 칸을 색칠해 봐. 빈 칸에는 새 모양을 만들 수 있어.";
   if (rotate && avatarVoxelView) {
     const angle = {front:.38,right:Math.PI/2,back:Math.PI,left:-Math.PI/2}[face];
     avatarVoxelView.setAngle(angle,.12);
@@ -19051,7 +19098,10 @@ function drawAvatarStroke(from, to) {
     const column = Math.round(x + dx * step / steps);
     const row = Math.round(y + dy * step / steps);
     const index = row*avatarWidth+column;
-    for (const cell of avatarBoardCells ? avatarBoardCells[index] : [index]) draft[cell] = avatarColor;
+    const mapped = avatarBoardCells ? avatarBoardCells[index] : [index];
+    const extras = avatarExtraDraft[avatarFace];
+    if (extras && (extras[index] || !mapped.length)) extras[index] = avatarColor;
+    else for (const cell of mapped) draft[cell] = avatarColor;
   }
   setAvatarCursor(...to);
   showAvatarDraft();
@@ -19096,6 +19146,8 @@ $("avatarUndo").addEventListener("click", () => {
   const snapshot = avatarUndo.pop();
   avatarDraft = snapshot.front;
   avatarSideDraft = snapshot.sides;
+  avatarExtraDraft = snapshot.extras;
+  avatarDraftOutfit = snapshot.outfit;
   avatarDraftId = snapshot.id;
   $("avatarName").value = snapshot.name;
   showAvatarFace(snapshot.face);
@@ -19103,6 +19155,7 @@ $("avatarUndo").addEventListener("click", () => {
 $("avatarClear").addEventListener("click", () => {
   rememberAvatarDraft();
   (avatarFace === "front" ? avatarDraft : avatarSideDraft[avatarFace]).fill("");
+  if (avatarFace !== "front") avatarExtraDraft[avatarFace].fill("");
   showAvatarDraft();
 });
 $("avatarPresets").addEventListener("click", event => {
@@ -19117,6 +19170,9 @@ function loadAvatarDraft(profile) {
   avatarDraft = (profile.colors || avatarDefault).slice();
   avatarSideDraft = Object.fromEntries(["back","left","right"].map(face =>
     [face,profile.faces[face]?.slice() || Array(avatarWidth*avatarHeight).fill("")]));
+  avatarExtraDraft = Object.fromEntries(["back","left","right"].map(face =>
+    [face,profile.extras?.[face]?.slice() || Array(avatarWidth*avatarHeight).fill("")]));
+  avatarDraftOutfit = validOutfit(profile.outfit);
   $("avatarName").value = profile.name;
 }
 $("avatarLibraryList").addEventListener("click", event => {
@@ -19127,6 +19183,48 @@ $("avatarLibraryList").addEventListener("click", event => {
   rememberAvatarDraft();
   loadAvatarDraft(profile);
   showAvatarFace("front");
+});
+$("clothingOpen").addEventListener("click", () => {
+  $("clothingStatus").textContent = "한 번 구매하면 계속 입을 수 있어.";
+  $("clothingShop").showModal();
+  renderClothingShop();
+});
+$("clothingClose").addEventListener("click", () => {
+  $("clothingShop").close();
+  renderAvatarVoxel();
+});
+$("clothingList").addEventListener("click", event => {
+  const button = event.target.closest("[data-clothing]");
+  if (!button || button.disabled) return;
+  const id = button.dataset.clothing;
+  const item = clothingItems[id];
+  const equip = () => {
+    rememberAvatarDraft();
+    avatarDraftOutfit[item.slot] = id;
+    $("clothingStatus").textContent = item.name + "을(를) 입혔어.";
+    renderClothingShop();
+    showAvatarDraft();
+  };
+  if (avatarDraftOutfit[item.slot] === id) {
+    rememberAvatarDraft();
+    delete avatarDraftOutfit[item.slot];
+    $("clothingStatus").textContent = item.name + "을(를) 벗었어.";
+    renderClothingShop();
+    showAvatarDraft();
+    return;
+  }
+  if (wallet.ownedClothes.includes(id)) {
+    equip();
+    return;
+  }
+  changeWallet(current => {
+    if (!current.ownedClothes.includes(id)) {
+      if (current.gems < item.price) return;
+      current.gems -= item.price;
+      current.ownedClothes.push(id);
+    }
+    queueMicrotask(equip);
+  });
 });
 function showAvatarNameStep(naming) {
   $("avatarDrawing").hidden = naming;
@@ -19158,9 +19256,10 @@ $("avatarNameForm").addEventListener("submit", event => {
   }
   const isDefault = avatarDraft.every((color,index) => color === avatarDefault[index]);
   const faces = Object.fromEntries(Object.entries(avatarSideDraft).filter(([,colors]) => colors.some(Boolean)));
+  const extras = Object.fromEntries(Object.entries(avatarExtraDraft).filter(([,colors]) => colors.some(Boolean)));
   const library = readAvatarState().library;
   const existing = library.find(entry => entry.id === avatarDraftId && entry.name === name);
-  const profile = {id:existing?.id || crypto.randomUUID(),name,colors:isDefault ? null : avatarDraft.slice(),faces};
+  const profile = {id:existing?.id || crypto.randomUUID(),name,colors:isDefault ? null : avatarDraft.slice(),faces,extras,outfit:{...avatarDraftOutfit}};
   const index = library.findIndex(entry => entry.id === profile.id);
   if (index < 0) library.push(profile);
   else library[index] = profile;
@@ -19304,7 +19403,7 @@ function fighter(x, foot, facing, sprite, action, happy = false) {
   const height = sprite.rows.length;
   const size = Math.min(2.6, arena.width / 58);
   const left = -10 * size;
-  const customPlayer = sprite === sprites.player && avatarProfile.colors !== null;
+  const customPlayer = sprite === sprites.player && (avatarProfile.colors !== null || Object.keys(avatarProfile.outfit).length);
   if (customPlayer) {
     pixel.imageSmoothingEnabled = false;
     pixel.drawImage(avatarStamp,Math.round(left),Math.round(-avatarHeight*size),
@@ -19447,10 +19546,42 @@ function drawArena(now) {
   arenaFrame = requestAnimationFrame(drawArena);
 }
 
-function voxelPlayer(colors,faces = avatarProfile.faces) {
-  return {colors,width:avatarWidth,height:avatarHeight,
-    backColors:faces?.back,leftColors:faces?.left,rightColors:faces?.right,
+function dressedAvatar(colors,faces={},outfit={},extras={}) {
+  const model = {colors,width:avatarWidth,height:avatarHeight,
+    backColors:faces.back,leftColors:faces.left,rightColors:faces.right,outfit,extraFaces:extras,
     outlineFree:Boolean(matchingAvatarPreset(colors))};
+  if (!outfit.shirt && !outfit.pants) return model;
+  const skin = colors[7*avatarWidth+9] || colors[8*avatarWidth+10] || "#f7cb9b";
+  function material(row,col,side=false) {
+    const shirt = clothingItems[outfit.shirt];
+    const pants = clothingItems[outfit.pants];
+    if (shirt && row>=12 && row<=17) {
+      const arm = side ? col>=5 && col<=14 : col<=5 || col>=13;
+      if (outfit.shirt === "shortTee" && arm && row>=15) return skin;
+      if (row===12 && (side || col>=8 && col<=11)) return shirt.trim;
+      if (arm && row===(outfit.shirt==="longTee" ? 17 : 14)) return shirt.trim;
+      return row===13 ? shirt.light : shirt.base;
+    }
+    if (pants && row>=18 && row<=21) {
+      if (outfit.pants === "shorts" && row>=20) return skin;
+      if (row===18 || row===(outfit.pants==="shorts" ? 19 : 21)) return pants.trim;
+      return !side && row===19 && (col===7 || col===12) ? pants.light : pants.base;
+    }
+    return "";
+  }
+  model.colors = colors.map((color,index) => color ? material(Math.floor(index/avatarWidth),index%avatarWidth) || color : "");
+  for (const face of ["back","left","right"]) {
+    const original = faces[face] || Array(avatarWidth*avatarHeight).fill("");
+    model[face+"Colors"] = original.map((color,index) => {
+      const row = Math.floor(index/avatarWidth), col = index%avatarWidth;
+      return material(row,face==="back" ? avatarWidth-1-col : col,face!=="back") || color;
+    });
+  }
+  return model;
+}
+
+function voxelPlayer(colors,faces = avatarProfile.faces) {
+  return dressedAvatar(colors,faces,avatarProfile.outfit,avatarProfile.extras);
 }
 
 const voxelMonsters = Object.fromEntries(Object.entries(sprites).map(([name,sprite]) =>
@@ -19554,15 +19685,15 @@ function renderAvatarVoxel() {
   if (!avatarVoxelView || !$("avatarEditor").open || $("avatarDrawing").hidden) return;
   const canvas = avatarVoxelView.canvas;
   VoxelScenes.avatar(avatarVoxelView,{
-    width:canvas.clientWidth,height:canvas.clientHeight,colors:avatarDraft,
-    backColors:avatarSideDraft.back,leftColors:avatarSideDraft.left,rightColors:avatarSideDraft.right,
-    outlineFree:Boolean(matchingAvatarPreset(avatarDraft))
+    ...dressedAvatar(avatarDraft,avatarSideDraft,avatarDraftOutfit,avatarExtraDraft),
+    width:canvas.clientWidth,height:canvas.clientHeight
   });
 }
 
-function renderAvatarThumbnail(canvas,colors,faces={}) {
+function renderAvatarThumbnail(canvas,colors,faces={},outfit={},extras={}) {
+  const model = dressedAvatar(colors,faces,outfit,extras);
   if (!window.Voxel3D || !window.VoxelScenes) {
-    paintAvatar(canvas.getContext("2d"),colors);
+    paintAvatar(canvas.getContext("2d"),model.colors);
     return;
   }
   if (!avatarPresetViews.has(canvas)) {
@@ -19571,9 +19702,7 @@ function renderAvatarThumbnail(canvas,colors,faces={}) {
     avatarPresetViews.set(canvas,view);
   }
   VoxelScenes.avatar(avatarPresetViews.get(canvas),{
-    width:canvas.clientWidth,height:canvas.clientHeight,colors,
-    backColors:faces.back,leftColors:faces.left,rightColors:faces.right,
-    outlineFree:Boolean(matchingAvatarPreset(colors))
+    ...model,width:canvas.clientWidth,height:canvas.clientHeight
   });
 }
 
@@ -19601,7 +19730,72 @@ function renderAvatarLibrary() {
     label.textContent = profile.name;
     button.append(canvas,label);
     list.append(button);
-    renderAvatarThumbnail(canvas,profile.colors || avatarDefault,profile.faces);
+    renderAvatarThumbnail(canvas,profile.colors || avatarDefault,profile.faces,profile.outfit,profile.extras);
+  }
+}
+
+function clothingIcon(id) {
+  const item = clothingItems[id];
+  const rows = id==="redCape"
+    ? ["...AAAA...","..ABBBBA..",".ABCCCCBA.","ABBBBBBBBA","ABBBBBBBBA","ABBBBBBBBA","ABBBBBBBBA","ABBBBBBBBA","ABBBBBBBBA","AAAAAAAAAA"]
+    : id==="longTee"
+      ? ["..AA..AA..",".BBBBBBBBA","ABCCCCCCBA","ABBBBBBBBA","ABBBBBBBBA","ABBBBBBBBA","ABBBBBBBBA","AAABBBBAAA","...BBBB...","...AAAA..."]
+      : id==="shortTee"
+        ? ["..AA..AA..",".BBBBBBBB.","ABCCCCCCBA","ABBBBBBBBA",".AABBBBAA.","...BBBB...","...BBBB...","...AAAA..."]
+        : id==="shorts"
+          ? ["AAAAAAAAAA","ABBBBBBBBA","ABCCBBCCBA","ABBBABBBBA","ABBBAABBBA","AAAA..AAAA"]
+          : ["AAAAAAAAAA","ABBBBBBBBA","ABCCBBCCBA","ABBBABBBBA","ABBB.ABBBA","ABBB.ABBBA","ABBB.ABBBA","ABBB.ABBBA","AAAA.AAAAA"];
+  return voxelArt(id,rows,{A:item.trim,B:item.base,C:item.light});
+}
+
+function renderClothingShop() {
+  if (!$("clothingShop").open) return;
+  $("clothingBalance").textContent = wallet.gems.toLocaleString("ko-KR");
+  const list = $("clothingList");
+  if (!list.children.length) {
+    for (const [id,item] of Object.entries(clothingItems)) {
+      const li = document.createElement("li");
+      li.className = "clothing-card";
+      li.dataset.item = id;
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 48;
+      canvas.setAttribute("aria-hidden","true");
+      const copy = document.createElement("div");
+      const title = document.createElement("strong");
+      title.textContent = item.name;
+      const caption = document.createElement("small");
+      copy.append(title,caption);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "pixel";
+      button.dataset.clothing = id;
+      li.append(canvas,copy,button);
+      list.append(li);
+      if (window.Voxel3D) {
+        const view = new Voxel3D.View(canvas,{yaw:.48,pitch:.25});
+        canvas.style.touchAction = "auto";
+        clothingViews.set(canvas,view);
+      }
+    }
+  }
+  for (const li of list.children) {
+    const id = li.dataset.item;
+    const item = clothingItems[id];
+    const owned = wallet.ownedClothes.includes(id);
+    const equipped = avatarDraftOutfit[item.slot] === id;
+    li.dataset.equipped = String(equipped);
+    li.querySelector("small").textContent = owned ? "영구 보유" : "보석 " + item.price + "개";
+    const button = li.querySelector("button");
+    button.textContent = equipped ? "벗기" : owned ? "입기" : "구매";
+    button.disabled = !owned && wallet.gems < item.price;
+    const canvas = li.querySelector("canvas");
+    const art = clothingIcon(id);
+    const view = clothingViews.get(canvas);
+    if (view) {
+      const boxes = Voxel3D.sprite(art.colors,art.width,art.height,{depth:2,outlineFree:true});
+      const scale = Math.min(canvas.clientWidth/(art.width+3),canvas.clientHeight/(art.height+3));
+      view.render({boxes,target:[0,art.height/2,0],scale});
+    }
   }
 }
 

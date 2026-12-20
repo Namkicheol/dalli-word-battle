@@ -205,7 +205,8 @@
   }
 
   function sprite(colors,width,height,{x=0,y=0,z=0,scale=1,depth=scale*4,flip=false,
-    backColors=null,leftColors=null,rightColors=null,bodyVolume=false,forwardArms=0,outlineFree=false} = {}) {
+    backColors=null,leftColors=null,rightColors=null,bodyVolume=false,forwardArms=0,outlineFree=false,
+    extraFaces=null} = {}) {
     const boxes = [];
     const rawPixel = (col,row) => {
       if (col < 0 || col >= width || row < 0 || row >= height) return "";
@@ -323,6 +324,67 @@
           left:naturalColor(start,row,1),right:naturalColor(col-1,row,-1),softLight:volumetric,
           rotation:volume.arm ? shoulderRotations?.[start<=5 ? 0 : 1] : undefined
         });
+      }
+    }
+    if (extraFaces) {
+      // These cells are painted on the empty part of a face's projected grid.
+      // Give them their own solid voxels so they remain visible while orbiting,
+      // even when the front sprite had no material at that row or column.
+      const rows = Array.from({length:height},() => []);
+      for (const box of boxes) rows[Math.round(height-.5-(box.y-y)/scale)].push(box);
+      for (const face of ["back","left","right"]) {
+        const additions = extraFaces[face];
+        if (!additions?.some(Boolean)) continue;
+        const rear = face === "back";
+        const side = (face === "right" ? 1 : -1)*(flip ? -1 : 1);
+        for (let row=0;row<height;row++) {
+          const base = rows[row];
+          const py = y+(height-row-.5)*scale;
+          let previous = null;
+          for (let col=0;col<width;col++) {
+            const color = additions[row*width+col];
+            if (!color) { previous = null; continue; }
+            let px,pz,attachment;
+            if (rear) {
+              px = x+(col+.5-width/2)*scale*(flip ? 1 : -1);
+              // Anchor to the closest occupied rear surface in this row.
+              let distance = Infinity;
+              for (const box of base) {
+                const gap = Math.max(0,Math.abs(px-box.x)-box.w/2);
+                if (gap < distance) { distance = gap; attachment = box; }
+              }
+              pz = (attachment ? attachment.z-attachment.d/2 : z-depth/2)-scale/2;
+            } else {
+              pz = z+(col+.5-width/2)*scale*(face === "right" ? -1 : 1);
+              let projected = false;
+              for (const box of base) {
+                const visible = Math.abs(pz-box.z) <= box.d/2;
+                const outer = !attachment || side*box.x+box.w/2 > side*attachment.x+attachment.w/2;
+                if ((visible && !projected) || (visible === projected && outer)) {
+                  projected = visible;
+                  attachment = box;
+                }
+              }
+              const edge = attachment ? attachment.x+side*attachment.w/2 : x+side*width*scale*.28;
+              px = edge+side*scale/2;
+            }
+            const box = {
+              x:px,y:py,z:pz,w:scale,h:scale,d:scale,color,softLight:volumetric,
+              rotation:attachment?.rotation
+            };
+            // Contiguous cells of the same paint can share one rectangular
+            // solid, which keeps extensively painted faces cheap to render.
+            const axis = rear ? "x" : "z", cross = rear ? "z" : "x", size = rear ? "w" : "d";
+            if (previous && previous.color === color && previous.rotation === box.rotation &&
+              previous[cross] === box[cross]) {
+              previous[axis] = (previous[axis]*previous[size]+box[axis]*scale)/(previous[size]+scale);
+              previous[size] += scale;
+            } else {
+              boxes.push(box);
+              previous = box;
+            }
+          }
+        }
       }
     }
     return boxes;
