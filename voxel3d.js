@@ -115,7 +115,22 @@
 
       for (const box of boxes) {
         const mask = box.mask ?? 63;
-        const points = Array.from({length:8},(_,i) => this.project(
+        const rotation = box.rotation;
+        // A limb rotates as a solid mesh around its shoulder, including any
+        // painted skin faces. The rest of the scene stays axis-aligned.
+        const rotate = rotation ? (x,y,z) => {
+          const across = x*rotation.cosZ-y*rotation.sinZ;
+          const up = x*rotation.sinZ+y*rotation.cosZ;
+          return [across,up*rotation.cosX-z*rotation.sinX,up*rotation.sinX+z*rotation.cosX];
+        } : null;
+        const project = rotation ? (x,y,z) => {
+          const [dx,dy,dz] = rotate(x-rotation.x,y-rotation.y,z-rotation.z);
+          return this.project(rotation.x+dx,rotation.y+dy,rotation.z+dz);
+        } : (x,y,z) => this.project(x,y,z);
+        const boxFaces = rotation ? faces.filter(face =>
+          rotate(...face.normal).reduce((sum,n,i) => sum+n*camera[i],0) > .0001
+        ) : visible;
+        const points = Array.from({length:8},(_,i) => project(
           box.x + (i&1 ? .5 : -.5)*box.w,
           box.y + (i&2 ? .5 : -.5)*box.h,
           box.z + (i&4 ? .5 : -.5)*box.d
@@ -123,7 +138,7 @@
         // Cull only boxes wholly on the same side of the viewport.
         if (points.every(p => p.x < -1) || points.every(p => p.x > this.width+1) ||
             points.every(p => p.y < -1) || points.every(p => p.y > this.height+1)) continue;
-        for (const face of visible) {
+        for (const face of boxFaces) {
           if (!(mask&face.mask)) continue;
           const color = box[face.color] || (face.normal[0] !== 0 && box.side) || box.color;
           const factor = box.softLight ? ({left:.94,right:.89,back:.96}[face.color] ?? face.shade) : face.shade;
@@ -140,7 +155,7 @@
             const sideY = box.y+face.normal[1]*box.h/2;
             const lo = side ? box.y-box.h/2 : box.x-box.w/2;
             const hi = side ? box.y+box.h/2 : box.x+box.w/2;
-            const vertex = (cross,depth) => this.project(side ? sideX : cross,side ? cross : sideY,depth);
+            const vertex = (cross,depth) => project(side ? sideX : cross,side ? cross : sideY,depth);
             for (const [start,end] of exposed || [[0,1]]) {
               for (const strip of strips || [{start:0,end:1,color}]) {
                 const from = Math.max(start,strip.start), to = Math.min(end,strip.end);
@@ -220,17 +235,26 @@
     const volumetric = bodyVolume && width === 20 && height === 23;
     const flatVolume = {depth,offset:0};
     const reach = Math.max(0,Math.min(1,forwardArms));
+    const armVolume = {depth:depth*(.68-.22*reach),offset:depth*.07,arm:true};
+    const shoulderRotations = reach > 0 ? [-1,1].map(side => {
+      const swing = -2.12*reach;
+      const outward = side*.40*reach;
+      return {
+        x:x+(side<0 ? -5.5 : 4.5)*scale,
+        y:y+(height-12.25)*scale,z:z+armVolume.offset,
+        cosX:Math.cos(swing),sinX:Math.sin(swing),
+        cosZ:Math.cos(outward),sinZ:Math.sin(outward)
+      };
+    }) : null;
     const bodyRows = volumetric ? Array.from({length:height},(_,row) => {
       const torsoDepth = row < 6 ? 1.08 : row < 12 ? 1.14 : row < 19 ? .92 : .76;
-      const extension = depth*.62*reach*Math.max(.18,(row-11)/6);
-      return [{depth:depth*torsoDepth,offset:0},
-        {depth:depth*.68+extension,offset:depth*.07+extension/2}];
+      return {depth:depth*torsoDepth,offset:0};
     }) : null;
     const volumeAt = (col,row) => {
       if (!rawPixel(col,row)) return null;
       if (!volumetric) return flatVolume;
       const arm = row >= 12 && row <= 17 && (col <= 5 || col >= 13);
-      return bodyRows[row][arm ? 1 : 0];
+      return arm ? armVolume : bodyRows[row];
     };
     function naturalColor(col,row,direction=0) {
       const color = pixel(col,row);
@@ -243,6 +267,9 @@
         volumetric || outlineFree ? naturalColor(col,row) : "");
     function exposedSpans(volume,neighbor) {
       if (!neighbor) return null;
+      // The moving arm and torso are separate solids. Reveal the joint faces
+      // which were hidden by the adjoining pixels in the standing pose.
+      if (reach > 0 && volume.arm !== neighbor.arm) return null;
       const low = volume.offset-volume.depth/2;
       const high = volume.offset+volume.depth/2;
       const neighborLow = neighbor.offset-neighbor.depth/2;
@@ -293,7 +320,8 @@
           y:y+(height-row-.5)*scale,z:z+volume.offset,
           w:(col-start)*scale,h:scale,d:volume.depth,color,mask,
           back,leftStrips,rightStrips,leftSpans,rightSpans,topSpans,bottomSpans,
-          left:naturalColor(start,row,1),right:naturalColor(col-1,row,-1),softLight:volumetric
+          left:naturalColor(start,row,1),right:naturalColor(col-1,row,-1),softLight:volumetric,
+          rotation:volume.arm ? shoulderRotations?.[start<=5 ? 0 : 1] : undefined
         });
       }
     }

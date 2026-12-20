@@ -82,6 +82,9 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align
 .map-node-status{position:absolute;top:7px;left:7px;background:#26372aeb;border:1px solid #7f9f6e;color:#eaf8e4;padding:2px 4px;font-size:.67rem;font-weight:800}
 .map-node[data-state="current"] .map-node-status{background:#ffe49a;color:#332c19;border-color:#fff5bd}
 .map-node[data-state="locked"] .map-node-status{background:#23302dec;border-color:#77867b;color:#d2dcd2}
+.map-node-button{display:block;width:100%;padding:0;text-align:left;background:none;border:0;color:inherit;font:inherit;cursor:pointer}
+.map-node-button:disabled{cursor:default;opacity:1}
+.map-node:not([data-state="locked"]):hover{border-color:#ffdd83}
 .map-node::after{content:"";position:absolute;z-index:0;top:50%;right:calc(-1 * (var(--route-gap) + 2px));width:var(--route-gap);height:3px;background:#8ab774;transform:translateY(-50%)}
 .map-node[data-state="locked"]::after{background:repeating-linear-gradient(90deg,#607363 0 3px,transparent 3px 6px)}
 .map-node:nth-child(4)::after{width:3px;height:var(--route-gap);top:auto;bottom:calc(-1 * (var(--route-gap) + 2px));right:50%;transform:translateX(50%)}
@@ -124,6 +127,11 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align
 .avatar-preset{display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:56px;padding:4px 3px;font-size:.75rem}
 .avatar-preset canvas{width:40px;height:46px;flex:0 0 40px;image-rendering:pixelated;pointer-events:none}
 .avatar-preset[aria-pressed="true"]{background:#355b32;border-color:#a7e379;color:#eff9e7}
+.avatar-library{grid-column:1/-1;min-width:0}
+.avatar-library h3{font-size:.92rem;margin:0 0 6px;color:#dcf0ce}
+.avatar-library-list{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,calc((100% - 12px)/3));gap:6px;overflow-x:auto;scroll-snap-type:x proximity;padding:2px}
+.avatar-library-list button{scroll-snap-align:start}
+.avatar-library-list button span{min-width:0;max-width:100%;overflow-wrap:anywhere;line-height:1.2}
 @media(max-width:400px){.avatar-preset{flex-direction:column;gap:0}}
 .avatar-board{position:relative;box-sizing:content-box;width:min(100%,266px,calc((100dvh - 118px) * .8695));
   margin-inline:auto;aspect-ratio:20/23;border:2px solid #789575;background:#263d34;
@@ -213,8 +221,9 @@ h2{margin:0 0 12px;font-size:1.27rem}
 .jump-current{border-top-color:#f9e986;background:var(--island-face,#416b48)}
 #jumpAvatar{position:absolute;z-index:2;left:23%;bottom:calc(var(--island-bottom) + 48px);width:42px;height:48px;
   margin-left:-21px;image-rendering:pixelated;pointer-events:none}
-#jumpForm{margin-top:8px}
+#jumpForm{margin-top:8px;grid-template-columns:minmax(0,1fr) auto auto}
 #jumpForm .pixel{padding-inline:12px}
+#jumpHint{padding-inline:9px;min-height:42px}
 #jumpStatus{min-height:1.5em;margin:8px 0;color:#d5f8d2}
 #jumpStatus[data-miss="true"]{color:#ffccae}
 .jump-shop-item{grid-template-columns:44px minmax(0,1fr) auto}
@@ -438,6 +447,7 @@ html.jump-keyboard-open .shell{
           <input id="jumpInput" type="text" lang="ko" maxlength="20" autocomplete="off" spellcheck="false"
             autocapitalize="none" enterkeyhint="send" aria-describedby="jumpStatus">
           <button id="jumpSubmit" class="pixel" type="submit">점프</button>
+          <button id="jumpHint" class="flat" type="button">힌트</button>
         </form>
         <p id="jumpStatus" role="status">일반 단어 +5점 · 한방 단어 +10점</p>
       </div>
@@ -635,9 +645,13 @@ WordNet was used to help with the initial POS assignment:
     <div id="avatarDrawing" class="avatar-layout">
       <div class="avatar-presets" id="avatarPresets" role="group" aria-label="기본 캐릭터 선택">
         <button id="avatarReset" class="flat avatar-preset" type="button" data-avatar-preset="curly" aria-pressed="true"><canvas width="20" height="23" aria-hidden="true"></canvas><span>뽀글머리</span></button>
-        <button class="flat avatar-preset" type="button" data-avatar-preset="girl" aria-pressed="false"><canvas width="20" height="23" aria-hidden="true"></canvas><span>소녀</span></button>
+        <button class="flat avatar-preset" type="button" data-avatar-preset="girl" aria-pressed="false"><canvas width="20" height="23" aria-hidden="true"></canvas><span>루나</span></button>
         <button class="flat avatar-preset" type="button" data-avatar-preset="dragon" aria-pressed="false"><canvas width="20" height="23" aria-hidden="true"></canvas><span>꼬마 드래곤</span></button>
       </div>
+      <section id="avatarLibrary" class="avatar-library" aria-labelledby="avatarLibraryTitle" hidden>
+        <h3 id="avatarLibraryTitle">내가 만든 캐릭터</h3>
+        <div id="avatarLibraryList" class="avatar-library-list" role="group" aria-label="저장한 캐릭터 선택"></div>
+      </section>
       <div class="avatar-studio">
         <div class="avatar-faces" id="avatarFaces" role="group" aria-label="색칠할 캐릭터 방향">
           <button class="flat" type="button" data-face="front" aria-pressed="true">앞</button>
@@ -16822,8 +16836,8 @@ zinc zincked zincking zincs zine zines zinfandel zing zinged zinger zingers zing
 zircon zirconium zircons zit zither zithers ziti zits zloty zlotys zodiac zodiacal zodiacs zombie zombielike zombies zonal zonally zone zoned zones zoning zonked zoo zookeeper zookeepers zoological zoologically zoologist zoologists
 zoology zoom zoomed zooming zooms zoophyte zoophytes zoophytic zooplankton zoos zorch zoster zounds zucchini zucchinis zwieback zydeco zygote zygotes zygotic zymurgy
 </script>
-<script src="voxel3d.js?v=20261219-dungeon"></script>
-<script src="voxel-scenes.js?v=20261219-dungeon"></script>
+<script src="voxel3d.js?v=20261220-arms"></script>
+<script src="voxel-scenes.js?v=20261220-arms"></script>
 <script>
 const koreanGameWords = [
   "돈육","돈가스","돈지갑","돈다발","돈주머니",
@@ -16979,7 +16993,6 @@ const worlds = [
   {wins:18,name:"달 기지",monster:"달 탐사 로봇",sprite:"robot",floor:["#40385f","#716792","#ccc3e5","#8e83b1","#312947"]},
   {wins:21,name:"어둠 던전",monster:"최종 보스 드래곤",sprite:"dragon",boss:true,floor:["#302936","#574050","#e58a62","#483344","#201923"]}
 ];
-const moonBaseIndex = worlds.findIndex(world => world.sprite === "robot");
 const dragonSpellLimits = {easy:1,normal:2,hard:3};
 const dragonSpellIntervals = {easy:3,normal:2,hard:1};
 
@@ -16993,7 +17006,7 @@ function jumpWorldIndex(score) {
 }
 
 function validBackground(value, unlocked) {
-  return unlocked >= moonBaseIndex && Number.isInteger(value) && value >= 0 && value <= unlocked ? value : null;
+  return Number.isInteger(value) && value >= 0 && value <= unlocked ? value : null;
 }
 const computerOpeners = {
   ko:["사과","바다","나비","학교","나무"],
@@ -17164,7 +17177,7 @@ function recordWin(amount) {
     current.wins += 1;
     const after = worldIndex(current.wins);
     if (round === match && after > before) {
-      const bonus = after === moonBaseIndex ? " · 배경 선택 가능!" : worlds[after].boss ? " · 최종 보스 드래곤 등장!" : "";
+      const bonus = worlds[after].boss ? " · 최종 보스 드래곤 등장!" : " · 지도에서 다시 갈 수 있어!";
       $("worldUnlock").textContent = "새 스테이지 해금 · " + worlds[after].name + bonus;
       $("worldUnlock").hidden = false;
     }
@@ -17352,7 +17365,7 @@ function configureAudioSession(type) {
 }
 
 function mediaAudio(name) {
-  let source = "fireworks.wav";
+  let source = "fireworks.wav?v=20261220-party";
   if (name !== "firework") {
     audioAssets ??= JSON.parse($("game-audio").textContent);
     const format = name === "music" ? "mpeg" : "wav";
@@ -17422,7 +17435,7 @@ function primeSound() {
       },() => {});
       decoding?.catch(() => {});
     }
-    fetch("fireworks.wav").then(response => {
+    fetch("fireworks.wav?v=20261220-party").then(response => {
       if (!response.ok) throw new Error("firework audio unavailable");
       return response.arrayBuffer();
     }).then(bytes => context.decodeAudioData(bytes)).then(buffer => {
@@ -17773,7 +17786,7 @@ function showBackgroundOptions() {
   const unlockedStages = {battle:worldIndex(wallet.wins),jump:jumpWorldIndex(wallet.jumpBest)};
   for (const [mode,stage] of Object.entries(unlockedStages)) {
     const selector = $(mode + "BackgroundSelect");
-    $(mode + "BackgroundControl").hidden = stage < moonBaseIndex;
+    $(mode + "BackgroundControl").hidden = stage === 0;
     for (const [index,world] of worlds.entries()) {
       const option = selector.options[index+1];
       option.disabled = index > stage;
@@ -17810,6 +17823,10 @@ function renderWorldMap() {
       const node = document.createElement("li");
       node.className = "map-node";
       node.dataset.stage = index;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "map-node-button";
+      button.dataset.mapStage = index;
       const canvas = document.createElement("canvas");
       canvas.width = 320;
       canvas.height = 112;
@@ -17820,7 +17837,8 @@ function renderWorldMap() {
       const name = document.createElement("strong");
       name.textContent = world.name;
       const requirement = document.createElement("small");
-      node.append(canvas,badge,name,requirement);
+      button.append(canvas,badge,name,requirement);
+      node.append(button);
       route.append(node);
     }
   }
@@ -17831,6 +17849,9 @@ function renderWorldMap() {
     node.querySelector(".map-node-status").textContent = state === "current" ? "내 위치" : state === "unlocked" ? "해금됨" : "잠김";
     node.querySelector("small").textContent = index === 0 ? "시작 지점" :
       need(index) + unit + (state === "locked" ? " 필요" : " 달성");
+    const button = node.querySelector("button");
+    button.disabled = index > frontier;
+    button.setAttribute("aria-label",worlds[index].name + (button.disabled ? " 잠김" : " 이동"));
   }
 }
 
@@ -17853,6 +17874,49 @@ $("mapModes").addEventListener("click", event => {
   mapMode = button.dataset.mapMode;
   renderWorldMap();
 });
+$("mapRoute").addEventListener("click", event => {
+  const button = event.target.closest("[data-map-stage]");
+  if (!button || button.disabled) return;
+  const mode = mapMode;
+  const stage = Number(button.dataset.mapStage);
+  const activeJump = Boolean(jumpRun && !$("jumpMenu").hidden);
+  const activeBattle = Boolean(round && !$("match").hidden);
+  if ((mode === "battle" && activeBattle && round.background === stage) ||
+      (mode === "jump" && activeJump && (wallet.jumpBackground ?? jumpWorldIndex(jumpRun.score)) === stage)) {
+    $("worldMap").close();
+    return;
+  }
+  changeWallet(current => {
+    const unlocked = mode === "battle" ? worldIndex(current.wins) : jumpWorldIndex(current.jumpBest);
+    if (validBackground(stage,unlocked) === null) return;
+    const automatic = mode === "battle" ? unlocked : activeJump ? jumpWorldIndex(jumpRun.score) : 0;
+    current[mode + "Background"] = stage === automatic ? null : stage;
+    queueMicrotask(() => {
+      $("worldMap").close();
+      if (mode === "jump" && activeJump) {
+        showJumpBackground();
+        return;
+      }
+      if (round) {
+        clearTimeout(timer);
+        stopVoice();
+        window.speechSynthesis?.cancel();
+        round = null;
+        showMatch(false);
+      }
+      if (jumpRun) {
+        jumpRun.animations.forEach(animation => animation.cancel());
+        jumpRun = null;
+      }
+      syncMusic();
+      if (mode === "battle") showGameMenu("battle");
+      else {
+        showGameMenu("jump-play");
+        startJump();
+      }
+    });
+  });
+});
 
 for (const mode of ["battle","jump"]) {
   const selector = $(mode + "BackgroundSelect");
@@ -17874,6 +17938,7 @@ function startJump() {
   jumpComposing = false;
   $("jumpInput").value = "";
   $("jumpSubmit").disabled = false;
+  $("jumpHint").disabled = false;
   $("jumpStatus").textContent = "일반 단어 +5점 · 한방 단어 +10점 · " + jumpRewardPoints + "점마다 보석 +" + jumpRewardGems + "개";
   $("jumpStatus").dataset.miss = "false";
   showJumpTrack();
@@ -17892,6 +17957,7 @@ function jumpForward(word) {
   const run = jumpRun;
   run.jumping = true;
   $("jumpSubmit").disabled = true;
+  $("jumpHint").disabled = true;
   $("jumpInput").value = "";
   changeWallet(current => {
     if (jumpRun !== run) return;
@@ -17950,6 +18016,7 @@ function animateJump(word,run,distance) {
     run.animations = [];
     drawJumpAvatar();
     $("jumpSubmit").disabled = false;
+    $("jumpHint").disabled = false;
     showJumpTrack();
     jumpMessage("‘" + word + "’ +" + points + "점" + (oneShot ? " · 한방 성공!" : "") +
       (gems ? " · 보석 +" + gems + "개!" : " · 다음 보석 " + (milestone+1)*jumpRewardPoints + "점") +
@@ -17972,6 +18039,14 @@ function animateJump(word,run,distance) {
 
 $("jumpInput").addEventListener("compositionstart", () => {jumpComposing = true;});
 $("jumpInput").addEventListener("compositionend", () => {jumpComposing = false;});
+$("jumpHint").addEventListener("click", () => {
+  if (!jumpRun || jumpRun.jumping) return;
+  const starts = allowedStarts(last(jumpRun.word),"ko");
+  const unused = word => word.length <= 20 && !jumpRun.used.has(word);
+  const hint = starts.flatMap(letter => dictionaries.ko.commonStarts.get(letter) || []).find(unused) ||
+    starts.flatMap(letter => dictionaries.ko.starts.get(letter) || []).find(unused);
+  jumpMessage(hint ? "힌트 · 추천 단어 ‘" + hint + "’" : "이을 수 있는 단어를 찾지 못했어.");
+});
 $("jumpForm").addEventListener("submit", event => {
   event.preventDefault();
   if (!jumpRun || jumpRun.jumping || jumpComposing) return;
@@ -18759,15 +18834,16 @@ const avatarPresets = {
 function matchingAvatarPreset(colors) {
   return Object.keys(avatarPresets).find(id => avatarPresets[id].every((color,index) => color === colors[index]));
 }
-const avatarPresetViews = new Map();
+const avatarPresetViews = new WeakMap();
 const avatarColors = {
   "먹색":"#22243c", "흰색":"#ffffff", "밤색":"#60372d", "갈색":"#9e5b36",
   "살구색":"#ffe0aa", "분홍색":"#ff91ae", "빨강":"#e74b57", "주황":"#ffae43",
   "노랑":"#ffe266", "초록":"#69cb69", "하늘색":"#61c4e8", "보라색":"#a689e9"
 };
-let avatarProfile = readAvatar();
+let {profile:avatarProfile,library:avatarLibrary} = readAvatarState();
 let avatarDraft = [];
 let avatarSideDraft = {};
+let avatarDraftId = null;
 let avatarFace = "front";
 let avatarBoardCells = null;
 let avatarUndo = [];
@@ -18776,24 +18852,34 @@ let avatarPointer = null;
 let avatarLastPixel = null;
 let avatarCursor = [0,0];
 
-function readAvatar() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(avatarKey));
-    const name = typeof saved?.name === "string" ? saved.name.trim().slice(0,20) : "";
-    const colors = Array.isArray(saved) ? saved : saved?.colors;
-    const faces = {};
-    for (const face of ["back","left","right"]) {
-      const side = saved?.faces?.[face];
-      if (Array.isArray(side) && side.length === avatarWidth * avatarHeight &&
-          side.every(color => typeof color === "string" && (color === "" || /^#[0-9a-f]{6}$/i.test(color)))) faces[face] = side;
-    }
-    if (Array.isArray(colors) && colors.length === avatarWidth * avatarHeight &&
-        colors.some(Boolean) && colors.every(color => typeof color === "string" && (color === "" || /^#[0-9a-f]{6}$/i.test(color)))) {
-      return {name,colors,faces};
-    }
-    return {name,colors:null,faces};
-  } catch {}
-  return {name:"",colors:null,faces:{}};
+function validAvatarColors(colors) {
+  return Array.isArray(colors) && colors.length === avatarWidth*avatarHeight &&
+    colors.every(color => typeof color === "string" && (color === "" || /^#[0-9a-f]{6}$/i.test(color)));
+}
+
+function decodeAvatar(saved) {
+  const name = typeof saved?.name === "string" ? saved.name.trim().slice(0,20) : "";
+  const colors = Array.isArray(saved) ? saved : saved?.colors;
+  const faces = {};
+  for (const face of ["back","left","right"]) {
+    const side = saved?.faces?.[face];
+    if (validAvatarColors(side)) faces[face] = side;
+  }
+  return {id:typeof saved?.id === "string" && saved.id ? saved.id : null,name,
+    colors:validAvatarColors(colors) && colors.some(Boolean) ? colors : null,faces};
+}
+
+function readAvatarState() {
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem(avatarKey)); } catch {}
+  const profile = decodeAvatar(saved);
+  const library = Array.isArray(saved?.library) ? saved.library.map(decodeAvatar)
+    .filter(entry => entry.id && entry.name) : [];
+  if (profile.name) {
+    profile.id ||= "legacy";
+    if (!library.some(entry => entry.id === profile.id)) library.push({...profile});
+  }
+  return {profile,library};
 }
 
 function paintAvatar(context, colors) {
@@ -18903,6 +18989,7 @@ function showAvatarDraft() {
   paintAvatar(avatarContext,surface.colors);
   const preset = matchingAvatarPreset(avatarDraft);
   for (const button of $("avatarPresets").children) button.setAttribute("aria-pressed",String(button.dataset.avatarPreset === preset));
+  for (const button of $("avatarLibraryList").children) button.setAttribute("aria-pressed",String(button.dataset.avatarId === avatarDraftId));
   $("avatarUndo").disabled = avatarUndo.length === 0;
   $("avatarStatus").textContent = "";
   renderAvatarVoxel();
@@ -18913,7 +19000,7 @@ function rememberAvatarDraft() {
   avatarUndo.push({
     front:avatarDraft.slice(),
     sides:Object.fromEntries(Object.entries(avatarSideDraft).map(([face,colors]) => [face,colors.slice()])),
-    face:avatarFace
+    face:avatarFace,id:avatarDraftId,name:$("avatarName").value
   });
 }
 
@@ -18988,15 +19075,13 @@ $("avatarButton").addEventListener("click", () => {
   $("word").blur();
   $("jumpInput").blur();
   stopVoice();
-  avatarDraft = (avatarProfile.colors || avatarDefault).slice();
-  avatarSideDraft = Object.fromEntries(["back","left","right"].map(face =>
-    [face,avatarProfile.faces[face]?.slice() || Array(avatarWidth * avatarHeight).fill("")]));
+  loadAvatarDraft(avatarProfile);
   avatarUndo = [];
-  $("avatarName").value = avatarProfile.name;
   showAvatarNameStep(false);
   setAvatarCursor(0,0);
   $("avatarEditor").showModal();
   renderAvatarPresets();
+  renderAvatarLibrary();
   showAvatarFace("front");
 });
 $("avatarFaces").addEventListener("click", event => {
@@ -19011,6 +19096,8 @@ $("avatarUndo").addEventListener("click", () => {
   const snapshot = avatarUndo.pop();
   avatarDraft = snapshot.front;
   avatarSideDraft = snapshot.sides;
+  avatarDraftId = snapshot.id;
+  $("avatarName").value = snapshot.name;
   showAvatarFace(snapshot.face);
 });
 $("avatarClear").addEventListener("click", () => {
@@ -19022,8 +19109,23 @@ $("avatarPresets").addEventListener("click", event => {
   const button = event.target.closest("[data-avatar-preset]");
   if (!button) return;
   rememberAvatarDraft();
-  avatarDraft = avatarPresets[button.dataset.avatarPreset].slice();
-  for (const colors of Object.values(avatarSideDraft)) colors.fill("");
+  loadAvatarDraft({id:null,name:button.dataset.avatarPreset === "girl" ? "루나" : "",colors:avatarPresets[button.dataset.avatarPreset],faces:{}});
+  showAvatarFace("front");
+});
+function loadAvatarDraft(profile) {
+  avatarDraftId = profile.id;
+  avatarDraft = (profile.colors || avatarDefault).slice();
+  avatarSideDraft = Object.fromEntries(["back","left","right"].map(face =>
+    [face,profile.faces[face]?.slice() || Array(avatarWidth*avatarHeight).fill("")]));
+  $("avatarName").value = profile.name;
+}
+$("avatarLibraryList").addEventListener("click", event => {
+  const button = event.target.closest("[data-avatar-id]");
+  if (!button) return;
+  const profile = avatarLibrary.find(entry => entry.id === button.dataset.avatarId);
+  if (!profile) return;
+  rememberAvatarDraft();
+  loadAvatarDraft(profile);
   showAvatarFace("front");
 });
 function showAvatarNameStep(naming) {
@@ -19056,20 +19158,27 @@ $("avatarNameForm").addEventListener("submit", event => {
   }
   const isDefault = avatarDraft.every((color,index) => color === avatarDefault[index]);
   const faces = Object.fromEntries(Object.entries(avatarSideDraft).filter(([,colors]) => colors.some(Boolean)));
-  const profile = {name,colors:isDefault ? null : avatarDraft.slice(),faces};
+  const library = readAvatarState().library;
+  const existing = library.find(entry => entry.id === avatarDraftId && entry.name === name);
+  const profile = {id:existing?.id || crypto.randomUUID(),name,colors:isDefault ? null : avatarDraft.slice(),faces};
+  const index = library.findIndex(entry => entry.id === profile.id);
+  if (index < 0) library.push(profile);
+  else library[index] = profile;
   try {
-    localStorage.setItem(avatarKey,JSON.stringify(profile));
+    localStorage.setItem(avatarKey,JSON.stringify({...profile,library}));
   } catch {
     $("avatarNameStatus").textContent = "이 브라우저에 캐릭터를 저장할 수 없어.";
     return;
   }
   avatarProfile = profile;
+  avatarLibrary = library;
   showAvatar();
   $("avatarEditor").close();
 });
 window.addEventListener("storage", event => {
   if (event.key !== avatarKey && event.key !== null) return;
-  avatarProfile = readAvatar();
+  ({profile:avatarProfile,library:avatarLibrary} = readAvatarState());
+  if ($("avatarEditor").open && !$("avatarDrawing").hidden) renderAvatarLibrary();
   showAvatar();
 });
 
@@ -19451,20 +19560,48 @@ function renderAvatarVoxel() {
   });
 }
 
+function renderAvatarThumbnail(canvas,colors,faces={}) {
+  if (!window.Voxel3D || !window.VoxelScenes) {
+    paintAvatar(canvas.getContext("2d"),colors);
+    return;
+  }
+  if (!avatarPresetViews.has(canvas)) {
+    const view = new Voxel3D.View(canvas,{yaw:.38,pitch:.15});
+    canvas.style.touchAction = "auto";
+    avatarPresetViews.set(canvas,view);
+  }
+  VoxelScenes.avatar(avatarPresetViews.get(canvas),{
+    width:canvas.clientWidth,height:canvas.clientHeight,colors,
+    backColors:faces.back,leftColors:faces.left,rightColors:faces.right,
+    outlineFree:Boolean(matchingAvatarPreset(colors))
+  });
+}
+
 function renderAvatarPresets() {
   for (const button of $("avatarPresets").children) {
-    const colors = avatarPresets[button.dataset.avatarPreset];
-    const canvas = button.querySelector("canvas");
-    if (!window.Voxel3D || !window.VoxelScenes) {
-      paintAvatar(canvas.getContext("2d"),colors);
-      continue;
-    }
-    if (!avatarPresetViews.has(canvas)) {
-      const view = new Voxel3D.View(canvas,{yaw:.38,pitch:.15});
-      canvas.style.touchAction = "auto";
-      avatarPresetViews.set(canvas,view);
-    }
-    VoxelScenes.avatar(avatarPresetViews.get(canvas),{width:canvas.clientWidth,height:canvas.clientHeight,colors,outlineFree:true});
+    renderAvatarThumbnail(button.querySelector("canvas"),avatarPresets[button.dataset.avatarPreset]);
+  }
+}
+
+function renderAvatarLibrary() {
+  $("avatarLibrary").hidden = !avatarLibrary.length;
+  const list = $("avatarLibraryList");
+  list.replaceChildren();
+  for (const profile of avatarLibrary) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "flat avatar-preset";
+    button.dataset.avatarId = profile.id;
+    button.setAttribute("aria-pressed",String(profile.id === avatarDraftId));
+    const canvas = document.createElement("canvas");
+    canvas.width = avatarWidth;
+    canvas.height = avatarHeight;
+    canvas.setAttribute("aria-hidden","true");
+    const label = document.createElement("span");
+    label.textContent = profile.name;
+    button.append(canvas,label);
+    list.append(button);
+    renderAvatarThumbnail(canvas,profile.colors || avatarDefault,profile.faces);
   }
 }
 

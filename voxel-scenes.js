@@ -327,8 +327,11 @@
       else text(x,-thickness*.63,0,tile.word,fontSize);
     }
     if (activeWord) text(activeWord.x,-thickness*.63,0,activeWord.word,fontSize,"#fff5c0");
-    const lift = Math.min(Math.max(0,avatarY),height*.19);
-    const forwardArms = jumping ? .6 + .4 * Math.min(1,lift/(height*.19)) : 0;
+    const peak = Math.min(30,height*.19);
+    const lift = Math.min(Math.max(0,avatarY),peak);
+    // Use the actual hop height so both arms lower on every touchdown and
+    // swing visibly upward at the crest of each consecutive hop.
+    const forwardArms = jumping ? Math.sin(Math.PI/2*lift/peak) : 0;
     addSprite(scene,player,0,lift,0,bodyScale,spriteHeight*.44,false,true,forwardArms);
     addGear(scene,player,0,lift,0,bodyScale,spriteHeight*.44);
     view.render({boxes:scene.boxes,billboards:scene.billboards,target:[0,spriteHeight*.33,0],scale:1});
