@@ -22,6 +22,16 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align
 .shop-dialog{width:min(500px,calc(100% - 24px));max-height:min(85svh,520px);overflow:auto;
   padding:16px;background:#182719;color:#eff9e7;border:3px solid #81b86c;box-shadow:0 8px #0d190f}
 .shop-dialog::backdrop{background:#071108b8}
+.friend-invite{width:100%;margin:4px 0 8px;min-height:44px}
+.friend-dialog{max-width:420px}
+.friend-dialog p{overflow-wrap:anywhere}
+.friend-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.friend-buttons button,.friend-buttons a{min-height:44px;display:flex;align-items:center;justify-content:center;text-decoration:none}
+.friend-link{width:100%;border:2px solid #75995c;background:#192b1b;color:#f5f6dc;padding:10px;font:inherit}
+.friend-score{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;border:2px solid #719950;padding:7px 10px;background:#1b321d;color:#e5f8cf;font-size:.88rem}
+.friend-score[hidden],.friend-buttons[hidden]{display:none}
+.friend-score b{color:#ffdb8a;white-space:nowrap}
+.avatar-actions #jumpFriendInvite[hidden]{display:none}
 .shop-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .shop-heading h2{margin:0}
 #shop .shop-heading{position:sticky;top:0;z-index:2;background:#182719;padding-block:3px}
@@ -446,6 +456,10 @@ html.jump-keyboard-open .shell{
         <label id="jumpBackgroundControl" class="world-select" hidden>배경 선택 <select id="jumpBackgroundSelect"></select></label>
         <button id="jumpKeyboardDone" class="flat" type="button">키보드 닫기</button>
       </div>
+      <div id="jumpFriendScore" class="friend-score" hidden>
+        <span id="jumpFriendName">친구</span><b id="jumpFriendPoints">0점 · 0칸</b>
+        <button type="button" id="jumpFriendRoom" class="flat">친구 방</button>
+      </div>
       <div class="jump-sky">
         <canvas id="jumpTerrain" width="320" height="112" aria-hidden="true"></canvas>
         <div id="jumpTrack" class="jump-track" aria-hidden="true"></div>
@@ -474,6 +488,7 @@ html.jump-keyboard-open .shell{
         <button class="flat" type="button" data-language="ko" aria-pressed="true">한국어</button>
         <button class="flat" type="button" data-language="en" lang="en" aria-pressed="false">English</button>
       </div>
+      <button id="battleFriendInvite" class="pixel friend-invite" type="button" aria-haspopup="dialog">친구 초대</button>
       <h2 id="menuTitle">난이도 선택</h2>
       <div id="levelPicker" class="levels">
         <button class="pixel level" data-level="easy"><strong>약</strong><span>잇기 쉬운 단어</span></button>
@@ -685,6 +700,7 @@ WordNet was used to help with the initial POS assignment:
         <div id="avatarPalette" class="avatar-palette" role="group" aria-label="색상 팔레트"></div>
         <div class="avatar-actions">
           <button id="clothingOpen" class="flat clothing-open" type="button" aria-haspopup="dialog"><span class="shirt-symbol" aria-hidden="true"></span>의상샵</button>
+          <button id="jumpFriendInvite" class="flat" type="button" aria-haspopup="dialog" hidden>친구 초대</button>
           <span class="flat avatar-color">색 고르기<input id="avatarPick" type="color" value="#ffae43" aria-label="원하는 색 고르기"></span>
           <button id="avatarErase" class="flat" type="button" aria-pressed="false">지우개</button>
           <button id="avatarUndo" class="flat" type="button">되돌리기</button>
@@ -703,6 +719,26 @@ WordNet was used to help with the initial POS assignment:
         <button class="pixel" type="submit">이름 저장</button>
       </div>
     </form>
+  </dialog>
+  <dialog id="friendDialog" class="shop-dialog friend-dialog" aria-labelledby="friendTitle">
+    <div class="shop-heading">
+      <h2 id="friendTitle">친구 초대</h2>
+      <button id="friendClose" class="flat" type="button">닫기</button>
+    </div>
+    <p id="friendStatus" role="status"></p>
+    <div id="friendShareArea" hidden>
+      <label for="friendLink">초대 링크</label>
+      <input id="friendLink" class="friend-link" type="text" readonly>
+      <div class="friend-buttons">
+        <a id="friendSms" class="pixel">메시지</a>
+        <a id="friendLine" class="pixel" target="_blank" rel="noopener">LINE</a>
+        <button id="friendShare" class="flat" type="button">공유</button>
+        <button id="friendCopy" class="flat" type="button">링크 복사</button>
+      </div>
+    </div>
+    <button id="friendCreate" class="pixel friend-invite" type="button" hidden>방 만들기</button>
+    <button id="friendJoin" class="pixel friend-invite" type="button" hidden>친구와 시작</button>
+    <button id="friendLeave" class="flat" type="button" hidden>방 나가기</button>
   </dialog>
   <dialog id="clothingShop" class="shop-dialog clothing-shop" aria-labelledby="clothingTitle">
     <div class="shop-heading">
@@ -17217,7 +17253,7 @@ function recordWin(amount) {
 }
 
 function gearInPlay(id) {
-  return Boolean(round && round.state !== "finished" && wallet.gear[id] === "equipped");
+  return Boolean(round && !round.multiplayer && round.state !== "finished" && wallet.gear[id] === "equipped");
 }
 
 function gearUses(id) {
@@ -17705,6 +17741,7 @@ function chooseOrder(level = null) {
   if (boss) level = "hard";
   pendingLevel = level;
   $("levelPicker").hidden = Boolean(level);
+  $("battleFriendInvite").hidden = Boolean(level) && !boss;
   $("orderPicker").hidden = !level;
   $("orderBack").hidden = boss;
   $("menuTitle").textContent = boss ? "어둠 던전 · 강 · 순서 선택" : level ? levels[level] + " · 순서 선택" : "난이도 선택";
@@ -17717,6 +17754,7 @@ function showGameMenu(mode) {
   $("jumpMenu").hidden = mode !== "jump-play";
   $("gameScene").hidden = mode === "jump-play";
   $("menu").hidden = !battle;
+  $("jumpFriendInvite").hidden = mode !== "jump-play";
   $("heroTitle").textContent = battle ? "끝말잇기 배틀" : "끝말잇기";
   $("battleHeroCopy").hidden = !battle;
   chooseOrder();
@@ -17736,6 +17774,7 @@ $("battleBack").addEventListener("click", () => {
   $("battleMode").focus();
 });
 $("jumpBack").addEventListener("click", () => {
+  window.Multiplayer?.leave();
   jumpRun?.animations.forEach(animation => animation.cancel());
   jumpRun = null;
   syncMusic();
@@ -17909,6 +17948,10 @@ $("mapModes").addEventListener("click", event => {
 $("mapRoute").addEventListener("click", event => {
   const button = event.target.closest("[data-map-stage]");
   if (!button || button.disabled) return;
+  if (window.Multiplayer?.playing()) {
+    $("mapProgress").textContent = "친구 방에서 나간 뒤 경기장을 이동할 수 있어.";
+    return;
+  }
   const mode = mapMode;
   const stage = Number(button.dataset.mapStage);
   const activeJump = Boolean(jumpRun && !$("jumpMenu").hidden);
@@ -18050,6 +18093,7 @@ function animateJump(word,run,distance) {
     $("jumpSubmit").disabled = false;
     $("jumpHint").disabled = false;
     showJumpTrack();
+    window.Multiplayer?.jumpProgress(run,word);
     jumpMessage("‘" + word + "’ +" + points + "점" + (oneShot ? " · 한방 성공!" : "") +
       (gems ? " · 보석 +" + gems + "개!" : " · 다음 보석 " + (milestone+1)*jumpRewardPoints + "점") +
       (newChain ? " 새 시작 섬 ‘" + nextWord + "’." : " 다음 섬 ‘" + nextWord + "’."));
@@ -18091,17 +18135,20 @@ $("jumpForm").addEventListener("submit", event => {
   if (!dictionaries.ko.words.has(word)) return jumpMessage("단어 목록에서 찾을 수 없어.",true);
   jumpForward(word);
 });
-$("jumpRestart").addEventListener("click", startJump);
+$("jumpRestart").addEventListener("click", () => {
+  window.Multiplayer?.leave();
+  startJump();
+});
 
-function start(level, first) {
+function start(level, first, multiplayer = false) {
   clearTimeout(timer);
   stopVoice();
   ({words:lexicon, starts:starting, commonStarts:familiarStarting} = dictionaries[selectedLanguage]);
   wallet = readWallet() ?? wallet;
   const world = worldIndex(wallet.wins);
-  const background = battleBackgroundIndex();
+  const background = multiplayer ? 0 : battleBackgroundIndex();
   if (worlds[background].boss) level = "hard";
-  round = {language:selectedLanguage, speak:false, level, first, world, background, challenge:baseChallenge[level]+world, used:new Set(), usedStarts:new Map(), previous:"", lastSpeaker:null, state:"player", count:0, attack:null, feedback:null, winner:null, cut:"", skillPending:false,bossSpells:worlds[background].boss ? dragonSpellLimits[level] : 0,lastBossSpell:false,blockedBossSpell:""};
+  round = {language:selectedLanguage, multiplayer, speak:false, level, first, world, background, challenge:baseChallenge[level]+world, used:new Set(), usedStarts:new Map(), previous:"", lastSpeaker:null, state:"player", count:0, attack:null, feedback:null, winner:null, cut:"", skillPending:false,bossSpells:worlds[background].boss ? dragonSpellLimits[level] : 0,lastBossSpell:false,blockedBossSpell:""};
   composing = false;
   showMatch(true);
   $("mode").textContent = (round.language === "en" ? "English · " : "난이도 ") + levels[level] + " · " + worlds[round.background].name;
@@ -18405,6 +18452,7 @@ $("word").addEventListener("compositionend", () => { composing = false; });
 $("turn").addEventListener("submit", event => {
   event.preventDefault();
   if (!round || round.state !== "player" || composing || round.skillPending) return;
+  if (round.multiplayer) return window.Multiplayer.playWord();
   $("word").focus();
   Promise.resolve(primeSound()).catch(() => {});
   stopVoice();
@@ -18496,14 +18544,16 @@ $("hint").addEventListener("click", () => {
     : (round.language === "en" ? "apple" : "사과");
   status(option ? "힌트 · 추천 단어 ‘" + option + "’" : "쉬운 힌트를 찾지 못했어.");
 });
-$("giveUp").addEventListener("click", () => finish(false));
+$("giveUp").addEventListener("click", () => round?.multiplayer ? window.Multiplayer.resign() : finish(false));
 $("again").addEventListener("click", () => {
+  if (round?.multiplayer) return window.Multiplayer.exitBattle(true);
   const level = round.level;
   round = null;
   showMatch(false);
   chooseOrder(level);
 });
 $("back").addEventListener("click", () => {
+  if (round?.multiplayer) return window.Multiplayer.exitBattle();
   clearTimeout(timer);
   stopVoice();
   window.speechSynthesis?.cancel();
@@ -19647,7 +19697,7 @@ function renderBattleVoxel(now) {
   VoxelScenes.battle(battleVoxelView,{
     width:canvas.clientWidth,height:canvas.clientHeight,world:round.background,
     floor:worlds[round.background].floor,player:battleVoxelPlayer(),
-    monster:voxelMonsters[worlds[round.background].sprite],playerLift:lift("player"),cpuLift:lift("cpu"),
+    monster:round.friendProfile ? dressedAvatar(round.friendProfile.colors || avatarDefault,round.friendProfile.faces,round.friendProfile.outfit,round.friendProfile.extras) : voxelMonsters[worlds[round.background].sprite],friend:Boolean(round.friendProfile),playerLift:lift("player"),cpuLift:lift("cpu"),
     attack:round.attack,feedback:round.feedback,winner:round.winner,now,motion
   });
 }
@@ -19676,7 +19726,7 @@ function renderJumpVoxel() {
   VoxelScenes.jump(jumpVoxelView,{
     width:sky.width,height:sky.height,world,floor:worlds[world].floor,
     player:jumpVoxelPlayer(),tiles,
-    avatarX:avatarBounds.left + avatarBounds.width/2 - sky.left,avatarY,jumping:jumpRun.jumping
+    avatarX:avatarBounds.left + avatarBounds.width/2 - sky.left,avatarY,jumping:jumpRun.jumping,friend:window.Multiplayer?.jumpFriend(jumpRun)
   });
   if (jumpRun.jumping) scheduleJumpVoxel();
 }
@@ -19821,5 +19871,6 @@ if (window.Voxel3D && window.VoxelScenes) {
   observer.observe($("avatarVoxel"));
 }
 </script>
+<script src="multiplayer.js?v=20261220-friends"></script>
 </body>
 </html>

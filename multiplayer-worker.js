@@ -1,0 +1,356 @@
+const ROOM_TTL = 12 * 60 * 60 * 1000;
+const MAX_BODY = 48_000;
+const MAX_TURNS = 400;
+const DICTIONARY_URL = "https://raw.githubusercontent.com/Namkicheol/dalli-word-battle/main/index.html";
+const dictionaryCache = new Map();
+const initialChanges = {
+  녀:"여", 뇨:"요", 뉴:"유", 니:"이",
+  랴:"야", 려:"여", 례:"예", 료:"요", 류:"유", 리:"이",
+  라:"나", 래:"내", 로:"노", 뢰:"뇌", 루:"누", 르:"느"
+};
+const outfitOptions = {
+  cape:["redCape"],
+  shirt:["longTee","shortTee"],
+  pants:["jeans","shorts","longPants"]
+};
+
+class RoomError extends Error {
+  constructor(status, message, room) {
+    super(message);
+    this.status = status;
+    this.room = room;
+  }
+}
+
+function allowedOrigins(origin) {
+  return !origin ||
+    origin === "https://dalli-word-battle.obangti.chatgpt.site" ||
+    origin === "https://namkicheol.github.io" ||
+    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+}
+
+function json(origin, status, body) {
+  const headers = {
+    "Content-Type":"application/json; charset=utf-8",
+    "Cache-Control":"no-store",
+    "Vary":"Origin"
+  };
+  if (origin && allowedOrigins(origin)) headers["Access-Control-Allow-Origin"] = origin;
+  return new Response(JSON.stringify(body),{status,headers});
+}
+
+async function readBody(request) {
+  if (Number(request.headers.get("content-length")) > MAX_BODY) {
+    throw new RoomError(413,"초대 정보가 너무 커.");
+  }
+  const reader = request.body?.getReader();
+  if (!reader) throw new RoomError(400,"요청을 다시 확인해 줘.");
+  const decoder = new TextDecoder();
+  let text = "";
+  let size = 0;
+  while (true) {
+    const {done,value} = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_BODY) {
+      await reader.cancel();
+      throw new RoomError(413,"초대 정보가 너무 커.");
+    }
+    text += decoder.decode(value,{stream:true});
+  }
+  try {
+    const body = JSON.parse(text+decoder.decode());
+    if (body && typeof body === "object" && !Array.isArray(body)) return body;
+  } catch {}
+  throw new RoomError(400,"요청을 다시 확인해 줘.");
+}
+
+function randomHex(bytes) {
+  return Array.from(crypto.getRandomValues(new Uint8Array(bytes)),value =>
+    value.toString(16).padStart(2,"0")).join("");
+}
+
+async function hashToken(token) {
+  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",
+    new TextEncoder().encode(token))),value => value.toString(16).padStart(2,"0")).join("");
+}
+
+function validColors(colors) {
+  return Array.isArray(colors) && colors.length === 460 &&
+    colors.every(color => typeof color === "string" && (color === "" || /^#[0-9a-f]{6}$/i.test(color)));
+}
+
+function cleanProfile(profile) {
+  profile ||= {};
+  const name = typeof profile.name === "string"
+    ? profile.name.replace(/[\u0000-\u001f\u007f]/g,"").trim().slice(0,20) : "";
+  const faces = {}, extras = {}, outfit = {};
+  for (const side of ["left","right","back"]) {
+    if (validColors(profile.faces?.[side])) faces[side] = profile.faces[side];
+    if (validColors(profile.extras?.[side])) extras[side] = profile.extras[side];
+  }
+  for (const [slot,choices] of Object.entries(outfitOptions)) {
+    if (choices.includes(profile.outfit?.[slot])) outfit[slot] = profile.outfit[slot];
+  }
+  return {name:name || "친구",colors:validColors(profile.colors)?profile.colors:null,faces,extras,outfit};
+}
+
+async function newPlayer(profile) {
+  const token = randomHex(32);
+  const player = {id:randomHex(8),profile:cleanProfile(profile),score:0,position:0,word:"",tokenHash:await hashToken(token)};
+  return {player,token};
+}
+
+function publicRoom(room) {
+  return {...room,players:room.players.map(({tokenHash,...player}) => player)};
+}
+
+function allowedStarts(letter,language) {
+  if (language === "en") return [letter];
+  const code = letter.charCodeAt(0);
+  const final = (code - 0xac00) % 28;
+  const changed = initialChanges[String.fromCharCode(code-final)];
+  return changed ? [letter,String.fromCharCode(changed.charCodeAt(0)+final)] : [letter];
+}
+
+function wordPattern(language) {
+  return language === "ko" ? /^[가-힣]{2,}$/ : /^[a-z]{2,}$/;
+}
+
+function normalizeWord(value) {
+  return typeof value === "string"
+    ? value.trim().normalize("NFC").replace(/[.!?,。！？…]+$/u,"").trim().toLowerCase() : "";
+}
+
+export function parseDictionary(html,language) {
+  const id = language === "ko" ? "standard-words" : "english-words";
+  const body = html.match(new RegExp(`<script[^>]*id=["']${id}["'][^>]*>([\\s\\S]*?)<\\/script>`))?.[1];
+  if (!body) throw new Error("Dictionary not found");
+  const words = new Set(body.trim().split(/\s+/));
+  if (language === "ko") {
+    for (const key of ["koreanGameWords","koreanPlayerWords"]) {
+      const source = html.match(new RegExp(`const ${key} = (\\[[\\s\\S]*?\\]);`))?.[1];
+      if (source) for (const word of JSON.parse(source)) words.add(word);
+    }
+  }
+  const starts = new Map();
+  for (const word of words) {
+    if (!starts.has(word[0])) starts.set(word[0],[]);
+    starts.get(word[0]).push(word);
+  }
+  return {words,starts};
+}
+
+async function getDictionary(env,language) {
+  const url = env.DICTIONARY_URL || DICTIONARY_URL;
+  const key = `${url}:${language}`;
+  const cached = dictionaryCache.get(key);
+  if (cached && Date.now() < cached.expires) return cached.promise;
+  const promise = (async () => {
+    if (env.loadDictionaryHTML) return parseDictionary(await env.loadDictionaryHTML(),language);
+    const response = await fetch(url,{signal:AbortSignal.timeout(12_000),cf:{cacheTtl:600}});
+    if (!response.ok) throw new Error(`Dictionary HTTP ${response.status}`);
+    return parseDictionary(await response.text(),language);
+  })().catch(error => {
+    dictionaryCache.delete(key);
+    console.error("Multiplayer dictionary",error.message);
+    throw new RoomError(503,"단어 사전을 불러오고 있어. 잠깐 뒤 다시 해 줘.");
+  });
+  dictionaryCache.set(key,{promise,expires:Date.now()+600_000});
+  return promise;
+}
+
+function hasReply(dictionary,word,language,used,maxLength=Infinity) {
+  return allowedStarts(word.at(-1),language).some(letter =>
+    (dictionary.starts.get(letter)||[]).some(candidate =>
+      candidate !== word && !used.has(candidate) && candidate.length <= maxLength));
+}
+
+async function readRoom(db,id) {
+  const row = await db.prepare("SELECT room_json FROM multiplayer_rooms WHERE id = ? AND expires_at > ?")
+    .bind(id,Date.now()).first();
+  if (!row) throw new RoomError(404,"초대 방을 찾을 수 없어. 새 초대 링크를 만들어 줘.");
+  return JSON.parse(row.room_json);
+}
+
+async function updateRoom(db,room,revision) {
+  room.revision = revision+1;
+  const now = Date.now();
+  const result = await db.prepare(
+    "UPDATE multiplayer_rooms SET room_json = ?, revision = ?, expires_at = ? WHERE id = ? AND revision = ? AND expires_at > ?"
+  ).bind(JSON.stringify(room),room.revision,now+ROOM_TTL,room.id,revision,now).run();
+  return result.meta.changes === 1;
+}
+
+async function createRoom(db,body) {
+  if (!["battle","jump"].includes(body.mode) || !["ko","en"].includes(body.language)) {
+    throw new RoomError(400,"게임 종류와 언어를 확인해 줘.");
+  }
+  const {player,token} = await newPlayer(body.profile);
+  const room = {
+    id:randomHex(16),mode:body.mode,language:body.mode === "jump" ? "ko" : body.language,
+    status:"waiting",players:[player],turn:null,history:[],winner:null,reason:null,revision:0
+  };
+  const now = Date.now();
+  await db.prepare("INSERT INTO multiplayer_rooms (id,room_json,revision,expires_at) VALUES (?,?,?,?)")
+    .bind(room.id,JSON.stringify(room),0,now+ROOM_TTL).run();
+  await db.prepare(
+    "DELETE FROM multiplayer_rooms WHERE id IN (SELECT id FROM multiplayer_rooms WHERE expires_at <= ? LIMIT 50)"
+  ).bind(now).run();
+  return {room:publicRoom(room),token,playerId:player.id};
+}
+
+async function joinRoom(db,id,body) {
+  const {player,token} = await newPlayer(body.profile);
+  for (let attempt=0;attempt<4;attempt++) {
+    const room = await readRoom(db,id);
+    if (room.status !== "waiting" || room.players.length !== 1) {
+      throw new RoomError(409,"이미 두 친구가 게임을 시작한 방이야.");
+    }
+    const revision = room.revision;
+    room.players.push(player);
+    room.status = "playing";
+    room.turn = room.mode === "battle" ? room.players[0].id : null;
+    if (await updateRoom(db,room,revision)) return {room:publicRoom(room),token,playerId:player.id};
+  }
+  throw new RoomError(409,"친구가 먼저 들어왔어. 새 방을 만들어 줘.");
+}
+
+async function requireToken(request) {
+  const token = request.headers.get("Authorization")?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
+  if (!token) throw new RoomError(401,"초대 방에 다시 들어가 줘.");
+  return hashToken(token);
+}
+
+function getPlayer(room,tokenHash) {
+  const player = room.players.find(entry => entry.tokenHash === tokenHash);
+  if (!player) throw new RoomError(403,"이 방의 참가자만 게임할 수 있어.");
+  return player;
+}
+
+function finishRoom(room,winner,reason) {
+  room.status = "finished";
+  room.turn = null;
+  room.winner = winner;
+  room.reason = reason;
+}
+
+function playBattle(room,player,body,dictionary) {
+  const reject = message => {throw new RoomError(400,message,publicRoom(room));};
+  if (room.turn !== player.id) return reject("친구 차례야. 조금만 기다려 줘.");
+  const word = normalizeWord(body.word);
+  if (!wordPattern(room.language).test(word) || word.length > 20 || !dictionary.words.has(word)) {
+    return reject("단어 목록에서 찾을 수 없어.");
+  }
+  const used = new Set(room.history.map(entry => entry.word));
+  if (used.has(word)) return reject("이미 쓴 단어야.");
+  const previous = room.history.at(-1)?.word;
+  if (previous && !allowedStarts(previous.at(-1),room.language).includes(word[0])) {
+    return reject("앞 단어의 끝 글자로 시작해야 해.");
+  }
+  const hasNext = hasReply(dictionary,word,room.language,used,20);
+  if (!previous && !hasNext) return reject("첫 단어로는 한방 단어를 쓸 수 없어.");
+  player.word = word;
+  room.history.push({playerId:player.id,word});
+  if (!hasNext) return finishRoom(room,player.id,"one-shot");
+  if (room.history.length >= MAX_TURNS) return finishRoom(room,null,"draw");
+  room.turn = room.players.find(entry => entry.id !== player.id).id;
+}
+
+function playJump(room,player,body,dictionary) {
+  const reject = message => {throw new RoomError(400,message,publicRoom(room));};
+  const word = normalizeWord(body.word);
+  if (!wordPattern("ko").test(word) || word.length > 20 || !dictionary.words.has(word)) {
+    return reject("점프 단어를 확인해 줘.");
+  }
+  const previous = player.nextWord || "비행기";
+  if (!allowedStarts(previous.at(-1),"ko").includes(word[0])) {
+    return reject("현재 섬 단어의 끝 글자로 시작해야 해.");
+  }
+  const nextWord = normalizeWord(body.nextWord);
+  if (!dictionary.words.has(nextWord) || nextWord.length > 20) {
+    return reject("다음 섬 단어를 확인해 줘.");
+  }
+  const points = hasReply(dictionary,word,"ko",new Set(),20) ? 5 : 10;
+  const distance = body.position-player.position;
+  // A player's own jump run determines a shoe's travel, 2–5 islands per accepted turn.
+  if (!Number.isSafeInteger(body.score) || !Number.isSafeInteger(body.position) ||
+      body.score !== player.score+points || distance < 2 || distance > 5 ||
+      body.score > 1_000_000) {
+    return reject("점프 점수가 맞지 않아. 다시 확인해 줘.");
+  }
+  player.score = body.score;
+  player.position = body.position;
+  player.word = word;
+  player.nextWord = nextWord;
+}
+
+async function playAction(db,env,id,tokenHash,body) {
+  for (let attempt=0;attempt<4;attempt++) {
+    const room = await readRoom(db,id);
+    const player = getPlayer(room,tokenHash);
+    if (room.status === "finished") throw new RoomError(409,"이미 끝난 게임이야.",publicRoom(room));
+    const revision = room.revision;
+    if (body.type === "resign") {
+      const opponent = room.players.find(entry => entry.id !== player.id);
+      finishRoom(room,opponent?.id ?? null,"resign");
+    } else {
+      if (room.status !== "playing") throw new RoomError(409,"친구가 들어오기를 기다려 줘.",publicRoom(room));
+      if (body.type === "word" && room.mode === "battle") {
+        playBattle(room,player,body,await getDictionary(env,room.language));
+      } else if (body.type === "jump" && room.mode === "jump") {
+        playJump(room,player,body,await getDictionary(env,"ko"));
+      } else {
+        throw new RoomError(400,"게임에 맞는 행동을 선택해 줘.");
+      }
+    }
+    if (await updateRoom(db,room,revision)) return {room:publicRoom(room)};
+  }
+  const room = await readRoom(db,id);
+  throw new RoomError(409,"동시에 움직였어. 다시 해 줘.",publicRoom(room));
+}
+
+export async function handleMultiplayer(request,env) {
+  const origin = request.headers.get("Origin");
+  if (!allowedOrigins(origin)) return json(origin,403,{error:"허용된 게임 사이트에서 시작해 줘."});
+  if (request.method === "OPTIONS") {
+    const headers = {
+      "Access-Control-Allow-Methods":"GET,POST,OPTIONS",
+      "Access-Control-Allow-Headers":"Content-Type,Authorization",
+      "Access-Control-Max-Age":"600","Vary":"Origin"
+    };
+    if (origin) headers["Access-Control-Allow-Origin"] = origin;
+    return new Response(null,{status:204,headers});
+  }
+  const {pathname} = new URL(request.url);
+  try {
+    if (!env.DB) throw new RoomError(503,"친구 연결 서버가 준비 중이야.");
+    if (pathname === "/api/multi/rooms" && request.method === "POST") {
+      return json(origin,201,await createRoom(env.DB,await readBody(request)));
+    }
+    const match = pathname.match(/^\/api\/multi\/rooms\/([0-9a-f]{32})(?:\/(join|action))?$/);
+    if (!match) throw new RoomError(404,"게임 방 주소를 확인해 줘.");
+    const [,id,route] = match;
+    if (route === "join" && request.method === "POST") {
+      return json(origin,200,await joinRoom(env.DB,id,await readBody(request)));
+    }
+    const tokenHash = await requireToken(request);
+    if (!route && request.method === "GET") {
+      const room = await readRoom(env.DB,id);
+      getPlayer(room,tokenHash);
+      return json(origin,200,{room:publicRoom(room)});
+    }
+    if (route === "action" && request.method === "POST") {
+      return json(origin,200,await playAction(env.DB,env,id,tokenHash,await readBody(request)));
+    }
+    throw new RoomError(405,"지원하지 않는 요청이야.");
+  } catch (error) {
+    if (!(error instanceof RoomError)) console.error("Multiplayer API",error.message);
+    return json(origin,error.status||500,{
+      error:error instanceof RoomError ? error.message : "친구 연결이 잠시 어려워. 다시 해 줘.",
+      ...(error.room?{room:error.room}:{})
+    });
+  }
+}
+
+export default {fetch:handleMultiplayer};

@@ -252,11 +252,12 @@
     }
   }
 
-  function battle(view,{width,height,world,floor,player,monster,playerLift=0,cpuLift=0,attack,feedback,winner,now=0,motion=true}) {
+  function battle(view,{width,height,world,floor,player,monster,playerLift=0,cpuLift=0,attack,feedback,winner,now=0,motion=true,friend=false}) {
     if (!width || !height || !player || !monster) return;
     const scene = makeScene();
     const {cube,text} = scene;
     const dungeon = world===7;
+    const boss = dungeon && !friend;
     const scale = Math.min(width/(dungeon ? 6.8 : 6.2),height/(dungeon ? 4.75 : 4.45));
     const visibleHalf = Math.max(3.05,width/scale*.49);
     terrain(scene,world,floor,visibleHalf);
@@ -267,10 +268,14 @@
     addSprite(scene,player,-spread,playerY,.1,pScale,.92,false,true);
     addCape(scene,player,-spread,playerY,.1,pScale,.92);
     addGear(scene,player,-spread,playerY,.1,pScale,.92);
-    if (dungeon) dragon(scene,spread,cpuY,.1);
+    if (friend) {
+      addSprite(scene,monster,spread,cpuY,.1,pScale,.92,false,true);
+      addCape(scene,monster,spread,cpuY,.1,pScale,.92);
+      addGear(scene,monster,spread,cpuY,.1,pScale,.92);
+    } else if (boss) dragon(scene,spread,cpuY,.1);
     else addSprite(scene,monster,spread,cpuY,.1,pScale,.61,true);
     const age = attack ? now-attack.time : Infinity;
-    const special = dungeon && attack?.boss && attack.who==="cpu";
+    const special = boss && attack?.boss && attack.who==="cpu";
     const flight = special ? 310 : 232;
     const impact = special ? 245 : 153;
     if (age>=0 && age<flight+impact) {
@@ -318,14 +323,14 @@
     }
     if (winner==="player" || winner==="cpu") {
       const x = winner==="player" ? -spread : spread;
-      const y = (winner==="cpu" && dungeon ? 2.50 : (winner==="player" ? player.height : monster.height)*pScale)+.23;
+      const y = (winner==="cpu" && boss ? 2.50 : (winner==="player" ? player.height : monster.height)*pScale)+.23;
       cube(x,y,.08,.7,.16,.3,"#e8b952",gold);
       for (const dx of [-.27,0,.27]) cube(x+dx,y+.15,.08,.16,.18,.26,gold,"#fff5b4");
     }
     view.render({boxes:scene.boxes,billboards:scene.billboards,target:[0,1.03,0],scale});
   }
 
-  function jump(view,{width,height,floor,world,player,tiles,avatarX,avatarY=0,jumping=false}) {
+  function jump(view,{width,height,floor,world,player,tiles,avatarX,avatarY=0,jumping=false,friend}) {
     if (!width || !height || !player || !tiles.length) return;
     const scene = makeScene();
     const {cube,text} = scene;
@@ -366,9 +371,32 @@
     // Use the actual hop height so both arms lower on every touchdown and
     // swing visibly upward at the crest of each consecutive hop.
     const forwardArms = jumping ? Math.sin(Math.PI/2*lift/peak) : 0;
-    addSprite(scene,player,0,lift,0,bodyScale,spriteHeight*.44,false,true,forwardArms);
-    addCape(scene,player,0,lift,0,bodyScale,spriteHeight*.44,forwardArms);
-    addGear(scene,player,0,lift,0,bodyScale,spriteHeight*.44);
+    const currentIndex = tiles.findIndex(tile=>tile.current);
+    const friendTile = friend?.avatar?.colors?.length && friend.avatar.height>0 &&
+      Number.isInteger(friend.offset) && currentIndex >= 0
+      ? tiles[currentIndex+friend.offset] : undefined;
+    const friendX = friendTile ? friendTile.x-anchor : Infinity;
+    const showFriend = friendTile && Math.abs(friendX)<=width*.65+tileWidth*.35;
+    const sharedIsland = showFriend && friend.offset===0 && Math.abs(friendX)<tileWidth*.25;
+    const sharedScale = sharedIsland ? .9 : 1;
+    const playerX = sharedIsland ? -tileWidth*.19 : 0;
+    const playerZ = sharedIsland ? depth*.15 : 0;
+    const playerScale = bodyScale*sharedScale;
+    const playerDepth = spriteHeight*.44*sharedScale;
+    addSprite(scene,player,playerX,lift,playerZ,playerScale,playerDepth,false,true,forwardArms);
+    addCape(scene,player,playerX,lift,playerZ,playerScale,playerDepth,forwardArms);
+    addGear(scene,player,playerX,lift,playerZ,playerScale,playerDepth);
+    if (showFriend) {
+      const other = friend.avatar;
+      const x = friendX+(sharedIsland ? tileWidth*.20 : 0);
+      const z = sharedIsland ? -depth*.17 : 0;
+      const scale = spriteHeight*sharedScale/other.height;
+      const height = friend.jumping ? Math.min(peak,spriteHeight*.28) : 0;
+      const arms = friend.jumping ? .85 : 0;
+      addSprite(scene,other,x,height,z,scale,playerDepth,false,true,arms);
+      addCape(scene,other,x,height,z,scale,playerDepth,arms);
+      addGear(scene,other,x,height,z,scale,playerDepth);
+    }
     view.render({boxes:scene.boxes,billboards:scene.billboards,target:[0,spriteHeight*.33,0],scale:1});
   }
 
