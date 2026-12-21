@@ -31,7 +31,15 @@
     }));
   }
 
-  function addCape(scene,player,x,y,z,scale,depth,flutter=0) {
+  function rotation(x,y,z,angleX=0,angleZ=0) {
+    return {x,y,z,cosX:Math.cos(angleX),sinX:Math.sin(angleX),cosZ:Math.cos(angleZ),sinZ:Math.sin(angleZ)};
+  }
+
+  function rotateBoxes(scene,start,pivot) {
+    for (let i=start;i<scene.boxes.length;i++) scene.boxes[i].rotation = pivot;
+  }
+
+  function addCape(scene,player,x,y,z,scale,depth,flutter=0,flying=false) {
     if (player.outfit?.cape !== "redCape") return;
     const red = "#c73541", highlight = "#ed5254", fold = "#98243b";
     const neck = y+(player.height-12)*scale;
@@ -49,9 +57,22 @@
       {width:13.1,height:2.2,offset:.94}
     ];
     let top = neck;
+    let trailingZ = z-depth*.55;
     for (const [index,section] of sections.entries()) {
       const width = section.width*scale;
       const height = section.height*scale;
+      if (flying) {
+        const angle = .95+Math.sin(flutter-index*.85)*.22;
+        const centerY = top-height*Math.cos(angle)/2;
+        const back = trailingZ-height*Math.sin(angle)/2;
+        const start = scene.boxes.length;
+        scene.cube(x,centerY,back,width,height,depth*.16,red,highlight);
+        for (const side of [-1,1]) scene.cube(x+side*width*.36,centerY,back-depth*.09,width*.16,height,depth*.10,fold,red);
+        rotateBoxes(scene,start,rotation(x,centerY,back,angle));
+        top -= height*Math.cos(angle);
+        trailingZ -= height*Math.sin(angle);
+        continue;
+      }
       const back = z-depth*(section.offset+index*.032*flutter);
       const centerY = top-height/2;
       scene.cube(x,centerY,back,width,height,depth*.21,red,highlight);
@@ -94,9 +115,27 @@
     }
   }
 
-  function dragon(scene,x,y,z) {
+  function dragonWing(scene,x,y,z,side,size=1,flap) {
+    const start = scene.boxes.length;
+    const shadow = "#60273e", ridge = "#c65751", wing = "#7f304f", wingEdge = "#461e35", horn = "#ead6a0";
+    const block = (dx,dy,dz,w,h,d,color,top) => scene.cube(
+      x+side*dx*size,y+dy*size,z+dz*size,w*size,h*size,d*size,color,top);
+    block(.57,1.40,-.23,.35,.32,.33,shadow,ridge);
+    block(.76,1.70,-.34,.32,.34,.19,wingEdge,ridge);
+    block(.96,1.91,-.42,.27,.31,.17,wingEdge,ridge);
+    block(1.19,2.07,-.48,.29,.17,.16,wingEdge,ridge);
+    block(1.38,2.03,-.53,.15,.14,.13,horn);
+    block(.74,1.49,-.39,.28,.39,.10,wing,"#c45462");
+    block(.98,1.59,-.46,.28,.50,.10,wing,"#c45462");
+    block(1.22,1.75,-.51,.26,.46,.10,"#a53f57","#d45d63");
+    block(.92,1.36,-.46,.12,.10,.13,wingEdge);
+    block(1.16,1.51,-.51,.10,.15,.13,wingEdge);
+    if (flap !== undefined) rotateBoxes(scene,start,rotation(x+side*.57*size,y+1.4*size,z-.23*size,0,side*flap));
+  }
+
+  function dragon(scene,x,y,z,flap) {
     const scale = "#a83c49", ridge = "#c65751", shadow = "#60273e";
-    const wing = "#7f304f", wingEdge = "#461e35", belly = "#e99b5c";
+    const belly = "#e99b5c";
     const horn = "#ead6a0", claw = "#f4dfab";
     const block = (dx,dy,dz,w,h,d,color,top) =>
       scene.cube(x+dx,y+dy,z+dz,w,h,d,color,top);
@@ -112,6 +151,7 @@
     block(0,1.37,.98,.69,.11,.39,scale);
     for (const side of [-1,1]) {
       // Forelegs, haunches and three ivory claws on each front foot.
+      const legsStart = scene.boxes.length;
       block(side*.34,.42,.40,.25,.66,.28,scale,ridge);
       block(side*.34,.10,.52,.35,.20,.43,shadow,ridge);
       block(side*.40,.42,-.46,.38,.65,.43,scale,ridge);
@@ -119,6 +159,15 @@
       for (const offset of [-.11,0,.11]) {
         block(side*.34+offset,.075,.76,.08,.09,.12,claw);
         block(side*.4+offset,.075,-.07,.08,.09,.13,claw);
+      }
+
+      if (flap !== undefined) {
+        const front = rotation(x+side*.34,y+.75,z+.4,-1.15,side*.15);
+        const back = rotation(x+side*.40,y+.74,z-.46,1.25,side*.18);
+        for (let i=legsStart;i<scene.boxes.length;i++) {
+          const leg = scene.boxes[i];
+          leg.rotation = leg.z>z ? front : back;
+        }
       }
 
       // Hooded eyes, teeth, nostrils and stepped bone-colored horns.
@@ -134,16 +183,7 @@
 
       // The bony wing arms rise from the shoulders, then the thin membrane
       // spreads in stepped sections toward the outer tips and trailing edge.
-      block(side*.57,1.40,-.23,.35,.32,.33,shadow,ridge);
-      block(side*.76,1.70,-.34,.32,.34,.19,wingEdge,ridge);
-      block(side*.96,1.91,-.42,.27,.31,.17,wingEdge,ridge);
-      block(side*1.19,2.07,-.48,.29,.17,.16,wingEdge,ridge);
-      block(side*1.38,2.03,-.53,.15,.14,.13,horn);
-      block(side*.74,1.49,-.39,.28,.39,.10,wing,"#c45462");
-      block(side*.98,1.59,-.46,.28,.50,.10,wing,"#c45462");
-      block(side*1.22,1.75,-.51,.26,.46,.10,"#a53f57","#d45d63");
-      block(side*.92,1.36,-.46,.12,.10,.13,wingEdge);
-      block(side*1.16,1.51,-.51,.10,.15,.13,wingEdge);
+      dragonWing(scene,x,y,z,side,1,flap);
     }
 
     // Segmented tail and dorsal scales give the rear view real depth.
@@ -157,6 +197,48 @@
     for (const [height,depth] of [[.82,.68],[1.02,.68],[1.22,.68]]) {
       block(0,height,depth,.57,.045,.018,"#bd7152");
     }
+  }
+
+  function flyingAvatar(scene,avatar,x,y,z,scale,depth,flap,flutter) {
+    if (avatar.kind === "dragon") {
+      // Replace the preset's flat wing pixels with articulated solid wings.
+      const colors = avatar.colors.map((color,i) => {
+        const row = Math.floor(i/avatar.width), col = i%avatar.width;
+        return row>=11 && row<=16 && (col<6 || col>=14) ? "" : color;
+      });
+      const start = scene.boxes.length;
+      addSprite(scene,{...avatar,colors},x,y,z,scale,depth,false,true);
+      for (let i=start;i<scene.boxes.length;i++) {
+        const box = scene.boxes[i];
+        if (box.y < y+3*scale) {
+          const side = Math.sign(box.x-x);
+          box.rotation = rotation(x+side*2.7*scale,y+3*scale,z,1.1,side*.18);
+          box.mask = 63;
+        }
+      }
+      for (const side of [-1,1]) {
+        const foreStart = scene.boxes.length;
+        const legColor = avatar.colors[17*avatar.width+Math.floor(avatar.width/2)-3] || "#a83c49";
+        scene.cube(x+side*.33,y+.8,z+.20,.22,.55,.22,legColor,"#c65751");
+        scene.cube(x+side*.33,y+.53,z+.27,.25,.15,.31,legColor,"#ead6a0");
+        rotateBoxes(scene,foreStart,rotation(x+side*.33,y+1.05,z+.2,-1.2,side*.16));
+        dragonWing(scene,x,y-.12,z-.1,side,.84,flap);
+      }
+    } else {
+      addSprite(scene,avatar,x,y,z,scale,depth,false,true,.82);
+    }
+    addCape(scene,avatar,x,y,z,scale,depth,flutter,true);
+    addGear(scene,avatar,x,y,z,scale,depth);
+  }
+
+  function headTop(avatar,scale) {
+    const mid = Math.floor(avatar.width/2);
+    for (let row=0;row<avatar.height;row++) {
+      if (avatar.colors?.slice(row*avatar.width+mid-2,row*avatar.width+mid+2).some(Boolean)) {
+        return (avatar.height-row)*scale;
+      }
+    }
+    return avatar.height*scale;
   }
 
   function terrain(scene,world,floor,halfWidth) {
@@ -252,27 +334,47 @@
     }
   }
 
-  function battle(view,{width,height,world,floor,player,monster,playerLift=0,cpuLift=0,attack,feedback,winner,now=0,motion=true,friend=false,participants,attackPlayerId,attackTargetId}) {
+  function battle(view,{width,height,world,floor,player,monster,playerLift=0,cpuLift=0,attack,feedback,winner,now=0,motion=true,friend=false,participants,attackPlayerId,attackTargetId,winAge=now}) {
     const group = participants?.length ? participants.slice(0,4) : null;
     if (!width || !height || (!group && (!player || !monster))) return;
     const scene = makeScene();
     const {cube,text} = scene;
     const dungeon = world===7;
     const boss = dungeon && !friend && !group;
+    const canFly = avatar => avatar?.kind === "dragon" || avatar?.outfit?.cape === "redCape";
+    const flying = group ? group.some(p=>p.won && canFly(p.avatar))
+      : winner==="player" ? canFly(player) : winner==="cpu" && (boss || canFly(monster));
     const spacing = 2.43;
-    const scale = group ? Math.min(width/(group.length*spacing+1.4),height/(4.65+.19*(group.length-2)))
+    const ordinaryScale = group ? Math.min(width/(group.length*spacing+1.4),height/(4.65+.19*(group.length-2)))
       : Math.min(width/(dungeon ? 6.8 : 6.2),height/(dungeon ? 4.75 : 4.45));
+    const scale = flying ? Math.min(ordinaryScale,height/6.25,width/(group ? group.length*spacing+2.9 : 8.8)) : ordinaryScale;
     const visibleHalf = Math.max(3.05,width/scale*.49);
     terrain(scene,world,floor,visibleHalf);
-    const spread = Math.min(visibleHalf-.95,width/scale*.24);
+    const spread = Math.min(visibleHalf-.95,width/scale*.24,flying?2.25:Infinity);
     const pScale = .095;
     const playerY = Math.min(12,Math.max(-4,playerLift))/scale;
     const cpuY = Math.min(12,Math.max(-4,cpuLift))/scale;
     const positions = new Map();
     let localX = -spread;
-    const crown = (x,y) => {
-      cube(x,y,.08,.7,.16,.3,"#e8b952",gold);
-      for (const dx of [-.27,0,.27]) cube(x+dx,y+.15,.08,.16,.18,.26,gold,"#fff5b4");
+    const crown = (x,head,z=.08,small=false) => {
+      const width = small ? .4 : .7;
+      cube(x,head+.06,z,width,.12,.3,"#e8b952",small?"#ffc54e":gold);
+      for (const dx of [-width*.36,0,width*.36]) cube(x+dx,head+.19,z,width*.23,.17,.26,small?"#eaaa32":gold,"#fff5b4");
+    };
+    const phase = motion ? Math.max(0,winAge)/1000 : 0;
+    const takeoff = motion ? Math.min(1,.12+Math.max(0,winAge)/450) : 1;
+    const flightPose = x => ({
+      x:x+Math.sin(phase*2.2)*(group?.length ? .45 : .85)*takeoff,
+      y:(.94+Math.sin(phase*3.6)*.26)*takeoff,
+      z:.1+Math.sin(phase*2.2+Math.PI/2)*.25*takeoff,
+      flap:motion ? -.62+Math.sin(phase*10)*.98 : -.58,
+      flutter:phase*9
+    });
+    const winningAvatar = (avatar,x) => {
+      const pose = flightPose(x);
+      flyingAvatar(scene,avatar,pose.x,pose.y,pose.z,pScale,.92,pose.flap,pose.flutter);
+      const baby = avatar.kind==="dragon";
+      crown(pose.x,pose.y+headTop(avatar,pScale),pose.z+(baby ? .28 : 0),baby);
     };
     if (group) {
       for (const [i,participant] of group.entries()) {
@@ -284,21 +386,34 @@
         const lift = participant.active===false ? 0 : participant.mine ? playerY : cpuY;
         if (participant.turn) cube(x,.025,.1,1.65,.05,1.42,"#c6a954",gold);
         else if (participant.active===false) cube(x,.025,.1,1.65,.05,1.42,"#6e7274","#9a9da4");
-        addSprite(scene,avatar,x,lift+.05,.1,pScale,.92,false,true);
-        addCape(scene,avatar,x,lift+.05,.1,pScale,.92);
-        addGear(scene,avatar,x,lift+.05,.1,pScale,.92);
-        if (participant.won) crown(x,avatar.height*pScale+lift+.28);
+        if (participant.won && canFly(avatar)) winningAvatar(avatar,x);
+        else {
+          addSprite(scene,avatar,x,lift+.05,.1,pScale,.92,false,true);
+          addCape(scene,avatar,x,lift+.05,.1,pScale,.92);
+          addGear(scene,avatar,x,lift+.05,.1,pScale,.92);
+          if (participant.won) crown(x,headTop(avatar,pScale)+lift+.05,.1,avatar.kind==="dragon");
+        }
       }
     } else {
-      addSprite(scene,player,-spread,playerY,.1,pScale,.92,false,true);
-      addCape(scene,player,-spread,playerY,.1,pScale,.92);
-      addGear(scene,player,-spread,playerY,.1,pScale,.92);
-      if (friend) {
+      if (winner==="player" && canFly(player)) winningAvatar(player,-spread);
+      else {
+        addSprite(scene,player,-spread,playerY,.1,pScale,.92,false,true);
+        addCape(scene,player,-spread,playerY,.1,pScale,.92);
+        addGear(scene,player,-spread,playerY,.1,pScale,.92);
+        if (winner==="player") crown(-spread,headTop(player,pScale)+playerY,.1);
+      }
+      if (winner==="cpu" && boss) {
+        const pose = flightPose(spread);
+        dragon(scene,pose.x,pose.y,pose.z,pose.flap);
+        crown(pose.x,pose.y+2.07,pose.z+.55,true);
+      } else if (winner==="cpu" && canFly(monster)) winningAvatar(monster,spread);
+      else if (friend) {
         addSprite(scene,monster,spread,cpuY,.1,pScale,.92,false,true);
         addCape(scene,monster,spread,cpuY,.1,pScale,.92);
         addGear(scene,monster,spread,cpuY,.1,pScale,.92);
       } else if (boss) dragon(scene,spread,cpuY,.1);
       else addSprite(scene,monster,spread,cpuY,.1,pScale,.61,true);
+      if (winner==="cpu" && !boss && !canFly(monster)) crown(spread,headTop(monster,pScale)+cpuY,.1);
     }
     const age = attack ? now-attack.time : Infinity;
     const special = boss && attack?.boss && attack.who==="cpu";
@@ -347,12 +462,7 @@
         cube(localX+Math.cos(a)*r,y,.48+(i%2)*.23,.09,.11,.09,colors[i%2]);
       }
     }
-    if (!group && (winner==="player" || winner==="cpu")) {
-      const x = winner==="player" ? -spread : spread;
-      const y = (winner==="cpu" && boss ? 2.50 : (winner==="player" ? player.height : monster.height)*pScale)+.23;
-      crown(x,y);
-    }
-    view.render({boxes:scene.boxes,billboards:scene.billboards,target:[0,1.03,0],scale});
+    view.render({boxes:scene.boxes,billboards:scene.billboards,target:[0,flying?1.6:1.03,0],scale});
   }
 
   function jump(view,{width,height,floor,world,player,tiles,avatarX,avatarY=0,jumping=false,friend}) {

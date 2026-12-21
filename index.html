@@ -12617,7 +12617,7 @@ zookeeper zookeepers zoologist zoologists zoology zoom zooms zoophyte zoophytes 
 지릅 진수렁 쪽머리아픔 찌그렁 차이쨔 처마기슭 체것 층사귐 치마기슭 치미는아픔 친켠 콤뮨 턱슭 털갗 토니쿰 특수적인것 파늄 푸슭 프리머티니즘 한데부엌 허리아픔 헤도니즘 혈관성머리아픔 호쁘
 </script>
 <script src="voxel3d.js?v=20261220-outfits"></script>
-<script src="voxel-scenes.js?v=20261221-group"></script>
+<script src="voxel-scenes.js?v=20261221-victory"></script>
 <script>
 const koreanGameWords = [
   "돈육","돈가스","돈지갑","돈다발","돈주머니",
@@ -15316,9 +15316,11 @@ function drawArena(now) {
 }
 
 function dressedAvatar(colors,faces={},outfit={},extras={}) {
+  const preset = matchingAvatarPreset(colors);
+  const dragonShape = colors.every((color,index)=>Boolean(color)===Boolean(avatarPresets.dragon[index]));
   const model = {colors,width:avatarWidth,height:avatarHeight,
     backColors:faces.back,leftColors:faces.left,rightColors:faces.right,outfit,extraFaces:extras,
-    outlineFree:Boolean(matchingAvatarPreset(colors))};
+    kind:dragonShape ? "dragon" : preset,outlineFree:Boolean(preset)};
   if (!outfit.shirt && !outfit.pants) return model;
   const skin = colors[7*avatarWidth+9] || colors[8*avatarWidth+10] || "#f7cb9b";
   function material(row,col,side=false) {
@@ -15417,7 +15419,7 @@ function renderBattleVoxel(now) {
     width:canvas.clientWidth,height:canvas.clientHeight,world:round.background,
     floor:worlds[round.background].floor,player:battleVoxelPlayer(),
     monster:round.friendProfile ? dressedAvatar(round.friendProfile.colors || avatarDefault,round.friendProfile.faces,round.friendProfile.outfit,round.friendProfile.extras) : voxelMonsters[worlds[round.background].sprite],friend:Boolean(round.friendProfile),participants:round.participants,attackPlayerId:round.attackPlayerId,attackTargetId:round.attackTargetId,playerLift:lift("player"),cpuLift:lift("cpu"),
-    attack:round.attack,feedback:round.feedback,winner:round.winner,now,motion
+    attack:round.attack,feedback:round.feedback,winner:round.winner,winAge:round.winner ? Math.max(0,now-round.finishTime) : 0,now,motion
   });
 }
 
