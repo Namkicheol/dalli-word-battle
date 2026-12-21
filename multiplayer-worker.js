@@ -187,10 +187,12 @@ async function createRoom(db,body) {
     throw new RoomError(400,"게임 종류와 언어를 확인해 줘.");
   }
   const {player,token} = await newPlayer(body.profile);
+  const groupBattle = body.mode === "battle" && body.groupBattle === true;
   const room = {
     id:randomHex(16),mode:body.mode,language:body.mode === "jump" ? "ko" : body.language,
     status:"waiting",players:[player],turn:null,history:[],winner:null,reason:null,revision:0
   };
+  if (groupBattle) Object.assign(room,{groupBattle:true,maxPlayers:4});
   const now = Date.now();
   await db.prepare("INSERT INTO multiplayer_rooms (id,room_json,revision,expires_at) VALUES (?,?,?,?)")
     .bind(room.id,JSON.stringify(room),0,now+ROOM_TTL).run();
@@ -204,13 +206,19 @@ async function joinRoom(db,id,body) {
   const {player,token} = await newPlayer(body.profile);
   for (let attempt=0;attempt<4;attempt++) {
     const room = await readRoom(db,id);
-    if (room.status !== "waiting" || room.players.length !== 1) {
-      throw new RoomError(409,"이미 두 친구가 게임을 시작한 방이야.");
+    const maxPlayers = room.groupBattle ? room.maxPlayers : 2;
+    if (room.status !== "waiting") {
+      throw new RoomError(409,room.groupBattle ? "이미 게임을 시작한 방이야." : "이미 두 친구가 게임을 시작한 방이야.");
+    }
+    if (room.players.length >= maxPlayers) {
+      throw new RoomError(409,"초대 방이 가득 찼어.");
     }
     const revision = room.revision;
     room.players.push(player);
-    room.status = "playing";
-    room.turn = room.mode === "battle" ? room.players[0].id : null;
+    if (!room.groupBattle) {
+      room.status = "playing";
+      room.turn = room.mode === "battle" ? room.players[0].id : null;
+    }
     if (await updateRoom(db,room,revision)) return {room:publicRoom(room),token,playerId:player.id};
   }
   throw new RoomError(409,"친구가 먼저 들어왔어. 새 방을 만들어 줘.");
@@ -235,12 +243,50 @@ function finishRoom(room,winner,reason) {
   room.reason = reason;
 }
 
+function nextActivePlayer(room,playerId) {
+  const index = room.players.findIndex(player => player.id === playerId);
+  const following = room.players.slice(index+1).concat(room.players.slice(0,index));
+  return following.find(player => !player.left);
+}
+
+function startGroupBattle(room,player) {
+  if (!room.groupBattle || room.status !== "waiting") {
+    throw new RoomError(409,"이미 시작했거나 시작할 수 없는 방이야.",publicRoom(room));
+  }
+  if (room.players[0].id !== player.id) {
+    throw new RoomError(403,"방장만 게임을 시작할 수 있어.",publicRoom(room));
+  }
+  if (room.players.length < 2) {
+    throw new RoomError(409,"친구가 한 명 이상 들어와야 시작할 수 있어.",publicRoom(room));
+  }
+  room.status = "playing";
+  room.turn = player.id;
+}
+
+function resignGroupBattle(room,player) {
+  if (room.status === "waiting") {
+    if (room.players[0].id === player.id) {
+      finishRoom(room,null,"resign");
+    } else {
+      room.players = room.players.filter(entry => entry.id !== player.id);
+    }
+    return;
+  }
+  player.left = true;
+  const active = room.players.filter(entry => !entry.left);
+  if (active.length <= 1) {
+    finishRoom(room,active[0]?.id ?? null,"resign");
+  } else if (room.turn === player.id) {
+    room.turn = nextActivePlayer(room,player.id).id;
+  }
+}
+
 function playBattle(room,player,body,dictionary) {
   const reject = message => {throw new RoomError(400,message,publicRoom(room));};
   if (room.turn !== player.id) return reject("친구 차례야. 조금만 기다려 줘.");
   const word = normalizeWord(body.word);
   if (!wordPattern(room.language).test(word) || word.length > 20 || !dictionary.words.has(word)) {
-    return reject("단어 목록에서 찾을 수 없어.");
+    return reject("명사 목록에서 찾을 수 없어. 명사를 써 줘.");
   }
   const used = new Set(room.history.map(entry => entry.word));
   if (used.has(word)) return reject("이미 쓴 단어야.");
@@ -254,14 +300,14 @@ function playBattle(room,player,body,dictionary) {
   room.history.push({playerId:player.id,word});
   if (!hasNext) return finishRoom(room,player.id,"one-shot");
   if (room.history.length >= MAX_TURNS) return finishRoom(room,null,"draw");
-  room.turn = room.players.find(entry => entry.id !== player.id).id;
+  room.turn = nextActivePlayer(room,player.id).id;
 }
 
 function playJump(room,player,body,dictionary) {
   const reject = message => {throw new RoomError(400,message,publicRoom(room));};
   const word = normalizeWord(body.word);
   if (!wordPattern("ko").test(word) || word.length > 20 || !dictionary.words.has(word)) {
-    return reject("점프 단어를 확인해 줘.");
+    return reject("명사 목록에서 찾을 수 없어. 점프할 명사를 써 줘.");
   }
   const previous = player.nextWord || "비행기";
   if (!allowedStarts(previous.at(-1),"ko").includes(word[0])) {
@@ -269,7 +315,7 @@ function playJump(room,player,body,dictionary) {
   }
   const nextWord = normalizeWord(body.nextWord);
   if (!dictionary.words.has(nextWord) || nextWord.length > 20) {
-    return reject("다음 섬 단어를 확인해 줘.");
+    return reject("다음 섬 명사를 확인해 줘.");
   }
   const points = hasReply(dictionary,word,"ko",new Set(),20) ? 5 : 10;
   const distance = body.position-player.position;
@@ -290,10 +336,19 @@ async function playAction(db,env,id,tokenHash,body) {
     const room = await readRoom(db,id);
     const player = getPlayer(room,tokenHash);
     if (room.status === "finished") throw new RoomError(409,"이미 끝난 게임이야.",publicRoom(room));
+    if (player.left) {
+      if (body.type === "resign") return {room:publicRoom(room)};
+      throw new RoomError(409,"이미 게임에서 나왔어.",publicRoom(room));
+    }
     const revision = room.revision;
-    if (body.type === "resign") {
-      const opponent = room.players.find(entry => entry.id !== player.id);
-      finishRoom(room,opponent?.id ?? null,"resign");
+    if (body.type === "start") {
+      startGroupBattle(room,player);
+    } else if (body.type === "resign") {
+      if (room.groupBattle) resignGroupBattle(room,player);
+      else {
+        const opponent = room.players.find(entry => entry.id !== player.id);
+        finishRoom(room,opponent?.id ?? null,"resign");
+      }
     } else {
       if (room.status !== "playing") throw new RoomError(409,"친구가 들어오기를 기다려 줘.",publicRoom(room));
       if (body.type === "word" && room.mode === "battle") {

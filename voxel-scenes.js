@@ -252,40 +252,66 @@
     }
   }
 
-  function battle(view,{width,height,world,floor,player,monster,playerLift=0,cpuLift=0,attack,feedback,winner,now=0,motion=true,friend=false}) {
-    if (!width || !height || !player || !monster) return;
+  function battle(view,{width,height,world,floor,player,monster,playerLift=0,cpuLift=0,attack,feedback,winner,now=0,motion=true,friend=false,participants,attackPlayerId,attackTargetId}) {
+    const group = participants?.length ? participants.slice(0,4) : null;
+    if (!width || !height || (!group && (!player || !monster))) return;
     const scene = makeScene();
     const {cube,text} = scene;
     const dungeon = world===7;
-    const boss = dungeon && !friend;
-    const scale = Math.min(width/(dungeon ? 6.8 : 6.2),height/(dungeon ? 4.75 : 4.45));
+    const boss = dungeon && !friend && !group;
+    const spacing = 2.43;
+    const scale = group ? Math.min(width/(group.length*spacing+1.4),height/(4.65+.19*(group.length-2)))
+      : Math.min(width/(dungeon ? 6.8 : 6.2),height/(dungeon ? 4.75 : 4.45));
     const visibleHalf = Math.max(3.05,width/scale*.49);
     terrain(scene,world,floor,visibleHalf);
     const spread = Math.min(visibleHalf-.95,width/scale*.24);
     const pScale = .095;
     const playerY = Math.min(12,Math.max(-4,playerLift))/scale;
     const cpuY = Math.min(12,Math.max(-4,cpuLift))/scale;
-    addSprite(scene,player,-spread,playerY,.1,pScale,.92,false,true);
-    addCape(scene,player,-spread,playerY,.1,pScale,.92);
-    addGear(scene,player,-spread,playerY,.1,pScale,.92);
-    if (friend) {
-      addSprite(scene,monster,spread,cpuY,.1,pScale,.92,false,true);
-      addCape(scene,monster,spread,cpuY,.1,pScale,.92);
-      addGear(scene,monster,spread,cpuY,.1,pScale,.92);
-    } else if (boss) dragon(scene,spread,cpuY,.1);
-    else addSprite(scene,monster,spread,cpuY,.1,pScale,.61,true);
+    const positions = new Map();
+    let localX = -spread;
+    const crown = (x,y) => {
+      cube(x,y,.08,.7,.16,.3,"#e8b952",gold);
+      for (const dx of [-.27,0,.27]) cube(x+dx,y+.15,.08,.16,.18,.26,gold,"#fff5b4");
+    };
+    if (group) {
+      for (const [i,participant] of group.entries()) {
+        const x = (i-(group.length-1)/2)*spacing;
+        positions.set(participant.id,x);
+        if (participant.mine) localX = x;
+        const avatar = participant.avatar;
+        if (!avatar) continue;
+        const lift = participant.active===false ? 0 : participant.mine ? playerY : cpuY;
+        if (participant.turn) cube(x,.025,.1,1.65,.05,1.42,"#c6a954",gold);
+        else if (participant.active===false) cube(x,.025,.1,1.65,.05,1.42,"#6e7274","#9a9da4");
+        addSprite(scene,avatar,x,lift+.05,.1,pScale,.92,false,true);
+        addCape(scene,avatar,x,lift+.05,.1,pScale,.92);
+        addGear(scene,avatar,x,lift+.05,.1,pScale,.92);
+        if (participant.won) crown(x,avatar.height*pScale+lift+.28);
+      }
+    } else {
+      addSprite(scene,player,-spread,playerY,.1,pScale,.92,false,true);
+      addCape(scene,player,-spread,playerY,.1,pScale,.92);
+      addGear(scene,player,-spread,playerY,.1,pScale,.92);
+      if (friend) {
+        addSprite(scene,monster,spread,cpuY,.1,pScale,.92,false,true);
+        addCape(scene,monster,spread,cpuY,.1,pScale,.92);
+        addGear(scene,monster,spread,cpuY,.1,pScale,.92);
+      } else if (boss) dragon(scene,spread,cpuY,.1);
+      else addSprite(scene,monster,spread,cpuY,.1,pScale,.61,true);
+    }
     const age = attack ? now-attack.time : Infinity;
     const special = boss && attack?.boss && attack.who==="cpu";
     const flight = special ? 310 : 232;
     const impact = special ? 245 : 153;
-    if (age>=0 && age<flight+impact) {
-      const from = attack.who==="player" ? -spread : spread;
-      const to = -from;
+    const from = group ? positions.get(attackPlayerId) : attack?.who==="player" ? -spread : spread;
+    const to = group ? positions.get(attackTargetId) : -from;
+    if (age>=0 && age<flight+impact && Number.isFinite(from) && Number.isFinite(to)) {
       if (age<flight) {
         const t = motion ? age/flight : .65;
         const x = from+(to-from)*t;
         const y = 1.2+.75*Math.sin(Math.PI*t);
-        const color = attack.who==="player" ? "#9bc772" : "#ac84d2";
+        const color = from===localX ? "#9bc772" : "#ac84d2";
         if (special) {
           // Bright core and a stepped trail of sparks sell a fiery boss spell.
           for (let i=3;i>=1;i--) {
@@ -318,14 +344,13 @@
         const a = i*Math.PI/3;
         const r = .38+t*.43;
         const y = correct ? 2.1+t*.32+Math.sin(a)*.15 : 1.2+Math.sin(a)*r;
-        cube(-spread+Math.cos(a)*r,y,.48+(i%2)*.23,.09,.11,.09,colors[i%2]);
+        cube(localX+Math.cos(a)*r,y,.48+(i%2)*.23,.09,.11,.09,colors[i%2]);
       }
     }
-    if (winner==="player" || winner==="cpu") {
+    if (!group && (winner==="player" || winner==="cpu")) {
       const x = winner==="player" ? -spread : spread;
       const y = (winner==="cpu" && boss ? 2.50 : (winner==="player" ? player.height : monster.height)*pScale)+.23;
-      cube(x,y,.08,.7,.16,.3,"#e8b952",gold);
-      for (const dx of [-.27,0,.27]) cube(x+dx,y+.15,.08,.16,.18,.26,gold,"#fff5b4");
+      crown(x,y);
     }
     view.render({boxes:scene.boxes,billboards:scene.billboards,target:[0,1.03,0],scale});
   }

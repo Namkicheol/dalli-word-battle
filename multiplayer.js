@@ -64,6 +64,35 @@
     return "달리 끝말잇기에서 함께 놀자! " + $("friendLink").value;
   }
 
+  function playerName(room,player) {
+    if (!player) return "친구";
+    const name = player.profile.name || "플레이어";
+    return name === "플레이어" ? "플레이어 " + (room.players.indexOf(player)+1) : name;
+  }
+
+  function renderLobby(room) {
+    const group = Boolean(room?.groupBattle && room.status === "waiting");
+    const lobby = $("friendLobby");
+    const startButton = $("friendStart");
+    lobby.hidden = !group;
+    startButton.hidden = !group || room.players[0].id !== session.playerId;
+    if (!group) return;
+    startButton.disabled = room.players.length < 2 || session.busy;
+    lobby.replaceChildren();
+    for (let index=0;index<room.maxPlayers;index++) {
+      const player = room.players[index];
+      const slot = document.createElement("li");
+      slot.dataset.empty = String(!player);
+      const name = document.createElement("span");
+      const label = document.createElement("small");
+      name.textContent = player ? playerName(room,player) : "빈자리";
+      label.textContent = index===0 ? "방장 · 첫 차례" : (index+1)+"번째 차례";
+      if (player?.id === session.playerId) label.textContent += " · 나";
+      slot.append(name,label);
+      lobby.append(slot);
+    }
+  }
+
   function renderDialog() {
     const room = session?.room;
     $("friendTitle").textContent = room
@@ -72,9 +101,14 @@
     $("friendCreate").hidden = Boolean(room || incomingRoom || connecting);
     $("friendJoin").hidden = Boolean(room || !incomingRoom || connecting);
     $("friendLeave").hidden = !room;
-    $("friendShareArea").hidden = !room || room.status !== "waiting";
+    $("friendShareArea").hidden = !room || room.status !== "waiting" ||
+      (room.groupBattle && room.players.length >= room.maxPlayers);
+    renderLobby(room);
     if (room?.status === "waiting") {
-      $("friendStatus").textContent = "친구에게 초대 링크를 보내 줘. 친구가 들어오면 바로 시작해!";
+      $("friendStatus").textContent = room.groupBattle
+        ? (room.players.length + "/" + room.maxPlayers + "명 · " +
+          (room.players[0].id === session.playerId ? "친구를 초대하고 시작 버튼을 눌러." : "방장이 시작할 때까지 기다려."))
+        : "친구에게 초대 링크를 보내 줘. 친구가 들어오면 바로 시작해!";
       $("friendLink").value = inviteLink(room.id);
       const message = encodeURIComponent(shareText());
       const apple = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
@@ -108,7 +142,7 @@
     renderDialog();
     try {
       const data = await request(join ? "/" + encodeURIComponent(incomingRoom) + "/join" : "", {
-        mode: inviteMode, language: inviteMode === "jump" ? "ko" : selectedLanguage,
+        mode: inviteMode, language: inviteMode === "jump" ? "ko" : selectedLanguage, groupBattle: inviteMode === "battle",
         profile: initialProfile()
       });
       session = {...data, started:false, busy:false};
@@ -146,7 +180,7 @@
       if (session === active) applyRoom(data.room);
     } catch (error) {
       if (session !== active) return;
-      if (error.status === 404 || error.status === 410 || error.status === 401) {
+      if ([401,403,404,410].includes(error.status)) {
         if (round?.multiplayer) {
           round.state = "finished";
           setLocks(true);
@@ -208,31 +242,89 @@
     session.room = room;
     persist();
     renderDialog();
-    if (room.status === "waiting") return;
+    if (room.status === "waiting") {
+      if (room.groupBattle && $("menu").hidden) showGameMenu("battle");
+      return;
+    }
+    if (!session.started && room.status === "finished" && !room.history.length && !room.winner) {
+      leave(false);
+      if (dialog.open) {
+        $("friendStatus").textContent = "방장이 친구 방을 닫았어.";
+        $("friendCreate").hidden = false;
+      }
+      return;
+    }
     enterRoom(room);
     if (room.mode === "battle") renderBattle(room);
     else renderJump(room);
   }
 
+  function renderGroup(room) {
+    const roster = $("battleRoster");
+    $("duel").dataset.group = "true";
+    roster.hidden = false;
+    roster.style.setProperty("--players",room.players.length);
+    roster.replaceChildren();
+    round.participants = room.players.map(player=>{
+      const profile = player.profile;
+      const member = document.createElement("div");
+      const name = document.createElement("b");
+      const word = document.createElement("small");
+      const turn = room.turn === player.id;
+      const won = room.winner === player.id;
+      const mine = session.playerId === player.id;
+      member.className = "battle-member";
+      member.dataset.turn = String(turn);
+      member.dataset.won = String(won);
+      member.dataset.left = String(Boolean(player.left));
+      name.textContent = playerName(room,player) + (mine ? " (나)" : "");
+      word.textContent = player.left ? "퇴장" : won ? "승리!" : turn ? "내 차례" : player.word || "—";
+      if (turn && !mine) word.textContent = "차례";
+      member.title = name.textContent + (player.word ? " · " + player.word : "");
+      member.setAttribute("aria-label", name.textContent + " " + word.textContent);
+      if (turn) member.setAttribute("aria-current","step");
+      member.append(name,word);
+      roster.append(member);
+      return {id:player.id,avatar:dressedAvatar(profile.colors || avatarDefault,profile.faces,profile.outfit,profile.extras),
+        active:!player.left,turn,won,mine};
+    });
+  }
+
+  function nextActive(room, id) {
+    const index = room.players.findIndex(player=>player.id===id);
+    for (let step=1;step<room.players.length;step++) {
+      const next = room.players[(index+step)%room.players.length];
+      if (!next.left) return next.id;
+    }
+    return null;
+  }
+
   function renderBattle(room) {
     if (!round?.multiplayer) return;
     const friend = opponent(room);
-    if (friend) {
-      $("cpuName").textContent = friend.profile.name || "친구";
+    if (room.groupBattle) renderGroup(room);
+    else if (friend) {
+      $("cpuName").textContent = playerName(room,friend);
       round.friendProfile = friend.profile;
     }
     for (const entry of room.history.slice(round.used.size)) {
       const mine = entry.playerId === session.playerId;
       addWord(entry.word,mine ? "player" : "cpu");
+      round.attackPlayerId = entry.playerId;
+      round.attackTargetId = nextActive(room,entry.playerId);
+      const speaker = room.players.find(player=>player.id===entry.playerId);
+      $("log").lastElementChild.setAttribute("aria-label",playerName(room,speaker)+" "+entry.word);
       if (mine) round.count++;
     }
     if (room.status === "finished") return finishBattle(room);
+    if (room.players.find(player=>player.id===session.playerId)?.left) return exitBattle(false,false);
     const mine = room.turn === session.playerId;
     round.state = mine ? "player" : "cpu";
     if (round.previous) showPrompt(last(round.previous));
     else $("prompt").textContent = "첫 단어를 써 봐";
     setLocks(!mine || session.busy);
-    status(mine ? "네 차례야!" : ((friend?.profile.name || "친구") + "의 차례야."));
+    const current = room.players.find(player=>player.id===room.turn);
+    status(mine ? "네 차례야!" : (playerName(room,current) + "의 차례야."));
   }
 
   function finishBattle(room) {
@@ -240,12 +332,12 @@
     stopVoice();
     round.state = "finished";
     const won = room.winner === session.playerId;
-    const friendName = opponent(room)?.profile.name || "친구";
+    const winner = room.players.find(player=>player.id===room.winner);
     round.winner = room.winner ? (won ? "player" : "cpu") : null;
     round.finishTime = performance.now();
     $("play").hidden = $("tools").hidden = true;
     $("result").hidden = false;
-    $("resultTitle").textContent = room.winner ? (won ? avatarProfile.name || "플레이어" : friendName) + " 승리!" : "무승부!";
+    $("resultTitle").textContent = room.winner ? playerName(room,winner) + " 승리!" : "무승부!";
     $("summary").textContent = room.reason === "resign" ? "친구 배틀이 끝났어." : "끝말잇기 배틀 · 총 " + room.history.length + "개 단어";
     $("gemReward").hidden = $("worldUnlock").hidden = true;
     status("");
@@ -271,10 +363,10 @@
     const active = session;
     if (!active || active.busy || active.room.turn !== active.playerId || active.room.status !== "playing") return;
     const word = normalizeWord($("word").value);
-    if (!lexicon.has(word)) return rejectWord("단어 목록에서 찾을 수 없어. 다른 단어를 써 봐.");
+    if (!lexicon.has(word)) return rejectWord("명사 사전에서 찾을 수 없어. 다른 명사를 써 봐.");
     if (round.used.has(word)) return rejectWord("이미 나온 단어야.");
     if (round.previous && !allowedStarts(last(round.previous),round.language).includes(word[0])) return rejectWord("끝 글자로 시작해야 해.");
-    if (!round.previous && !canOpenWith(word)) return rejectWord("첫 단어는 친구가 이어 갈 수 있어야 해.");
+    if (!round.previous && !replyCount(word)) return rejectWord("첫 명사는 친구가 이어 갈 수 있어야 해.");
     active.busy = true;
     stopVoice();
     setLocks(true);
@@ -332,6 +424,29 @@
     };
   }
 
+  async function startGroup() {
+    const active = session;
+    if (!active?.room.groupBattle || active.busy || active.room.status !== "waiting" ||
+        active.room.players[0].id !== active.playerId || active.room.players.length < 2) return;
+    active.busy = true;
+    renderDialog();
+    try {
+      const data = await request("/" + active.room.id + "/action",{type:"start"},active.token);
+      if (session === active) applyRoom(data.room);
+    } catch(error) {
+      if (session === active) {
+        if (error.room) applyRoom(error.room);
+        $("friendStatus").textContent = error.message;
+      }
+    } finally {
+      active.busy = false;
+      if (session === active && active.room.status === "waiting") renderLobby(active.room);
+      if (session === active && active.room.status === "playing" && round?.multiplayer) {
+        setLocks(active.room.turn !== active.playerId);
+      }
+    }
+  }
+
   async function resign() {
     const active = session;
     if (!active || active.room.status === "finished") return;
@@ -357,8 +472,8 @@
     renderDialog();
   }
 
-  function exitBattle(replay = false) {
-    leave();
+  function exitBattle(replay = false, notify = true) {
+    leave(notify);
     clearTimeout(timer);
     stopVoice();
     round = null;
@@ -373,6 +488,7 @@
   $("jumpFriendRoom").addEventListener("click",()=>openInvite("jump"));
   $("friendClose").addEventListener("click",()=>dialog.close());
   $("friendCreate").addEventListener("click",()=>connect(false));
+  $("friendStart").addEventListener("click",startGroup);
   $("friendJoin").addEventListener("click",()=>connect(true));
   $("friendLeave").addEventListener("click",()=>{
     if (round?.multiplayer) exitBattle();
