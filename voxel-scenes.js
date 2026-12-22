@@ -630,5 +630,34 @@
     view.render({boxes:scene.boxes,billboards:scene.billboards,target:[0,10.4,0],scale});
   }
 
-  window.VoxelScenes = {battle,jump,avatar};
+  function levelUp(view,{width,height,avatar,now=0,motion=true}) {
+    if (!width || !height || !avatar?.colors?.length) return;
+    const scene = makeScene();
+    const phase = motion ? Math.max(0,now)/1000 : 0;
+    const x = Math.sin(phase*2.6)*.20;
+    const y = .24+Math.sin(phase*4)*.19;
+    const flap = motion ? -.62+Math.sin(phase*10)*.98 : -.58;
+    flyingAvatar(scene,avatar,x,y,0,.095,.92,flap,phase*9);
+
+    const colors = [gold,"#fff7c8","#ff8053","#e73e43"];
+    for (let i=0;i<10;i++) {
+      const angle = i*Math.PI*2/10+phase*1.7;
+      const radius = 1.27+.13*Math.sin(phase*3+i);
+      const px = x+Math.cos(angle)*radius;
+      const py = y+1.10+Math.sin(angle)*1.35;
+      const pz = .52*Math.sin(angle+i*.7);
+      const size = .085+.065*(.5+.5*Math.sin(phase*7+i*1.8));
+      const start = scene.boxes.length;
+      scene.cube(px,py,pz,size,size,.08,colors[i%colors.length],"#fff9cf");
+      if (i%3===0) {
+        scene.cube(px,py,pz,size*.48,size*2.4,.075,colors[i%colors.length]);
+        scene.cube(px,py,pz,size*2.4,size*.48,.075,colors[i%colors.length]);
+      }
+      rotateBoxes(scene,start,rotation(px,py,pz,0,Math.PI/4));
+    }
+    const scale = Math.min(width/3.8,height/4.1);
+    view.render({boxes:scene.boxes,billboards:scene.billboards,target:[0,1.32,0],scale});
+  }
+
+  window.VoxelScenes = {battle,jump,avatar,levelUp};
 })();

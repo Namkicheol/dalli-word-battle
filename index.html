@@ -19,6 +19,22 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align
 .gem-stone::after{content:"";position:absolute;inset:0;clip-path:polygon(23% 0,50% 100%,33% 38%,77% 0);background:#d7ffff88}
 #result #gemReward,#result #worldUnlock{color:#b1fff0;font-weight:900}
 .gem-wallet:hover{background:#20504b;border-color:#88e5d5}
+.progress-hud{display:flex;align-items:center;justify-content:center;gap:5px}
+.level-flame{position:relative;display:grid;place-items:center;flex:0 0 45px;width:45px;height:49px}
+.level-flame img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:saturate(.66) brightness(.9)}
+.level-flame b{position:relative;z-index:1;transform:translateY(8px);font-size:1.05rem;font-weight:1000;color:#fff9df;text-shadow:0 2px 2px #3a0905,0 -1px 1px #3a0905;font-variant-numeric:tabular-nums;line-height:1}
+.level-flame.level-lit img{animation:level-fire 2.5s ease-out both}
+@keyframes level-fire{0%{filter:saturate(.66) brightness(.9)}100%{filter:saturate(1.35) brightness(1.06) drop-shadow(0 0 5px #ff4b25)}18%,42%,70%{filter:saturate(1.6) brightness(1.18) drop-shadow(0 0 9px #ff3e20);transform:scale(1.13)}30%,58%{filter:saturate(1.4) brightness(1.08) drop-shadow(0 0 5px #ff6d2e);transform:scale(1.04)}}
+.level-up-banner{position:fixed;z-index:10;pointer-events:none;top:calc(var(--visible-top,0px) + var(--visible-height,100dvh)/2);left:50%;transform:translate(-50%,-50%);width:min(306px,calc(100% - 22px));min-height:125px;background:linear-gradient(145deg,#49321f,#251c1a);border:3px solid #ffbc64;box-shadow:0 6px 0 #130d0b,0 0 23px #ff5b3059;display:flex;align-items:center;gap:8px;padding:10px;color:#fff4c7;animation:level-banner 2.5s ease both}
+.level-up-banner canvas{width:112px;height:112px;flex:0 0 112px}
+.level-up-copy{min-width:0;flex:1;display:grid;justify-items:center}
+.level-up-copy strong{font-size:1.2rem;line-height:1.1;font-weight:1000;color:#ffe58f;text-shadow:0 2px #7c3020}
+.level-up-copy .level-flame{width:62px;height:66px;flex-basis:auto;margin:2px}
+.level-up-copy .level-flame img{filter:saturate(1.35) brightness(1.13) drop-shadow(0 0 8px #ff4b25)}
+.level-up-copy .level-flame b{font-size:1.4rem;transform:translateY(9px)}
+.level-up-copy p{font-size:.88rem;line-height:1.2;margin:0;font-weight:800;color:#ffe7ac}
+@keyframes level-banner{0%{opacity:0;transform:translate(-50%,-44%) scale(.88)}12%,83%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-53%) scale(.96)}}
+@media(prefers-reduced-motion:reduce){.level-up-banner,.level-flame.level-lit img{animation:none}.level-flame.level-lit img{filter:saturate(1.6) brightness(1.12) drop-shadow(0 0 7px #ff3e20)}}
 .shop-dialog{width:min(500px,calc(100% - 24px));max-height:min(85svh,520px);overflow:auto;
   padding:16px;background:#182719;color:#eff9e7;border:3px solid #81b86c;box-shadow:0 8px #0d190f}
 .shop-dialog::backdrop{background:#071108b8}
@@ -142,7 +158,7 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align
   .map-route{--route-gap:10px}
   .map-progress{margin-bottom:8px}
 }
-.brand{display:flex;align-items:center;gap:8px;line-height:1.18}
+.brand{display:flex;align-items:center;gap:8px;line-height:1.18;min-width:0}.brand span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .avatar-button{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;
   border:2px solid #68845e;background:#253d30;box-shadow:inset 0 2px #ffffff20}
 .avatar-button:hover{background:#375746;border-color:#b2df9d}
@@ -358,7 +374,7 @@ html.keyboard-open .shell{
   width:var(--visible-width);height:var(--visible-height);display:grid;
   grid-template-columns:minmax(0,1fr) minmax(0,1fr);overflow:hidden;box-shadow:none
 }
-.keyboard-open .gem-wallet{
+.keyboard-open .progress-hud{
   position:fixed;z-index:3;top:calc(var(--visible-top) + 7px);
   left:calc(var(--visible-left) + var(--visible-width) * .25);transform:translateX(-50%)
 }
@@ -377,7 +393,7 @@ html.keyboard-open .shell{
 .keyboard-open .actor span{font-size:.68rem}
 @media(max-width:520px){
   html.keyboard-open .shell{grid-template-columns:minmax(0,44%) minmax(0,56%)}
-  .keyboard-open .gem-wallet{left:calc(var(--visible-left) + var(--visible-width) * .22)}
+  .keyboard-open .progress-hud{left:calc(var(--visible-left) + var(--visible-width) * .22)}
   .keyboard-open #match{padding-inline:7px}
   .keyboard-open #submit{padding-inline:9px}
   .keyboard-open .actor span,.keyboard-open .actor b{display:block;margin:0}
@@ -392,11 +408,13 @@ html.jump-keyboard-open .shell{
   gap:5px;padding:5px 8px 8px;border-top:0;overflow-y:auto;overscroll-behavior:contain
 }
 .jump-keyboard-open .jump-header{grid-column:1/-1;gap:5px}
-.jump-keyboard-open .gem-wallet{
+.jump-keyboard-open .progress-hud{
   position:fixed;z-index:3;top:calc(var(--visible-top) + 10px);
-  left:calc(var(--visible-left) + var(--visible-width) / 2);transform:translateX(-50%);
-  display:flex;align-items:center;gap:5px;min-height:30px
+  left:calc(var(--visible-left) + var(--visible-width) / 2);transform:translateX(-50%)
 }
+.jump-keyboard-open .gem-wallet{display:flex;align-items:center;gap:5px;min-height:30px}
+.keyboard-open .progress-hud .level-flame,.jump-keyboard-open .progress-hud .level-flame{width:34px;height:37px;flex-basis:34px}
+.keyboard-open .progress-hud .level-flame b,.jump-keyboard-open .progress-hud .level-flame b{font-size:.85rem;transform:translateY(6px)}
 .keyboard-open #mapButton,.jump-keyboard-open #mapButton{
   position:fixed;z-index:3;left:calc(var(--visible-left) + 6px);top:calc(var(--visible-top) + 7px);
   min-height:30px;padding:3px 5px;font-size:.72rem
@@ -433,15 +451,28 @@ html.jump-keyboard-open .shell{
       </button>
       <span>끝말잇기</span>
     </div>
-    <button id="gemShopButton" class="gem-wallet" type="button" aria-haspopup="dialog" aria-label="아이템 상점, 보석 0개">
-      <span class="gem-stone" aria-hidden="true"></span>
-      <span id="gemCount">0</span>
-    </button>
+    <div class="progress-hud">
+      <div id="levelBadge" class="level-flame" role="img" aria-label="레벨 1" title="레벨 1">
+        <img src="level-flame.png" alt="" aria-hidden="true"><b id="levelNumber">1</b>
+      </div>
+      <button id="gemShopButton" class="gem-wallet" type="button" aria-haspopup="dialog" aria-label="아이템 상점, 보석 0개">
+        <span class="gem-stone" aria-hidden="true"></span>
+        <span id="gemCount">0</span>
+      </button>
+    </div>
     <div class="header-tools">
       <button id="mapButton" type="button" class="flat" aria-haspopup="dialog"><span class="map-symbol" aria-hidden="true"></span>지도</button>
       <button id="sound" class="flat" type="button" aria-pressed="true">소리 켜짐</button>
     </div>
   </header>
+  <div id="levelUpBanner" class="level-up-banner" role="status" aria-live="polite" aria-atomic="true" hidden>
+    <canvas id="levelUpAvatar" width="128" height="128" aria-hidden="true"></canvas>
+    <div class="level-up-copy">
+      <strong>레벨 업!</strong>
+      <div class="level-flame" aria-hidden="true"><img src="level-flame.png" alt=""><b id="levelUpNumber"></b></div>
+      <p id="levelUpText"></p>
+    </div>
+  </div>
   <main class="shell">
     <div id="gameScene" class="scene">
       <canvas id="terrain" width="320" height="112" aria-hidden="true"></canvas>
@@ -12617,7 +12648,7 @@ zookeeper zookeepers zoologist zoologists zoology zoom zooms zoophyte zoophytes 
 지릅 진수렁 쪽머리아픔 찌그렁 차이쨔 처마기슭 체것 층사귐 치마기슭 치미는아픔 친켠 콤뮨 턱슭 털갗 토니쿰 특수적인것 파늄 푸슭 프리머티니즘 한데부엌 허리아픔 헤도니즘 혈관성머리아픔 호쁘
 </script>
 <script src="voxel3d.js?v=20261220-outfits"></script>
-<script src="voxel-scenes.js?v=20261222-bossburst"></script>
+<script src="voxel-scenes.js?v=20261222-levelup"></script>
 <script>
 const koreanGameWords = [
   "돈육","돈가스","돈지갑","돈다발","돈주머니",
@@ -12872,7 +12903,67 @@ function readWallet() {
 let wallet = readWallet() ?? {gems:0, legacy:0, gear:{}, tiers:{}, battleUses:{}, wins:0, ownedShoes:[], ownedClothes:[], shoeTiers:{}, shoeUses:{}, jumpShoe:0,jumpBest:0,battleBackground:null,jumpBackground:null};
 let round;
 let mapMode = "battle";
+let levelUpView, levelUpFrame, levelUpDelay, levelUpHideTimer, levelBadgeTimer;
+
+function playerLevel(wins) {
+  return 1+Math.floor(wins/3);
+}
+
+function showPlayerLevel() {
+  const level = playerLevel(wallet.wins);
+  const number = $("levelNumber");
+  number.textContent = level;
+  number.style.fontSize = String(level).length>3 ? ".72rem" : "";
+  const badge = $("levelBadge");
+  badge.setAttribute("aria-label","레벨 "+level);
+  badge.title = "레벨 "+level+" · 누적 "+wallet.wins+"승 · 다음 레벨까지 "+(3-wallet.wins%3)+"승";
+}
+
+function announceLevelUp(previous,current,delay=0) {
+  const badge = $("levelBadge");
+  const banner = $("levelUpBanner");
+  clearTimeout(levelBadgeTimer);
+  clearTimeout(levelUpDelay);
+  clearTimeout(levelUpHideTimer);
+  cancelAnimationFrame(levelUpFrame);
+  banner.hidden = true;
+  badge.classList.remove("level-lit");
+  void badge.offsetWidth;
+  badge.classList.add("level-lit");
+  levelBadgeTimer = setTimeout(()=>badge.classList.remove("level-lit"),delay+2500);
+  levelUpDelay = setTimeout(()=>{
+    $("levelUpNumber").textContent = current;
+    $("levelUpText").textContent = "레벨 "+previous+" → "+current;
+    banner.hidden = false;
+    const canvas = $("levelUpAvatar");
+    const model = dressedAvatar(avatarProfile.colors || avatarDefault,avatarProfile.faces,avatarProfile.outfit,avatarProfile.extras);
+    if (window.Voxel3D && window.VoxelScenes?.levelUp) {
+      levelUpView ||= new Voxel3D.View(canvas,{yaw:.36,pitch:.14});
+      const start = performance.now();
+      const motion = !reducedMotion.matches;
+      const frame = now => {
+        VoxelScenes.levelUp(levelUpView,{width:canvas.clientWidth,height:canvas.clientHeight,avatar:model,now:now-start,motion});
+        if (motion) levelUpFrame = requestAnimationFrame(frame);
+      };
+      frame(start);
+    } else {
+      const context = canvas.getContext("2d");
+      context.clearRect(0,0,canvas.width,canvas.height);
+      context.imageSmoothingEnabled = false;
+      const stamp = document.createElement("canvas");
+      stamp.width = avatarWidth;stamp.height = avatarHeight;
+      paintAvatar(stamp.getContext("2d"),model.colors);
+      context.drawImage(stamp,16,6,96,116);
+    }
+    levelUpHideTimer = setTimeout(()=>{
+      cancelAnimationFrame(levelUpFrame);
+      banner.hidden = true;
+    },2500);
+  },delay);
+}
+
 function showWallet() {
+  showPlayerLevel();
   const stage = worldIndex(wallet.wins);
   const next = worlds[stage+1];
   $("worldProgress").textContent = worlds[stage].name + " · 누적 " + wallet.wins + "승" +
@@ -12950,9 +13041,15 @@ window.addEventListener("storage", event => {
 function changeWallet(change) {
   const update = () => {
     wallet = readWallet() ?? wallet;
+    const previousLevel = playerLevel(wallet.wins);
     change(wallet);
     try { localStorage.setItem(walletKey, JSON.stringify(wallet)); } catch {}
     showWallet();
+    const currentLevel = playerLevel(wallet.wins);
+    if (currentLevel > previousLevel) {
+      const bossVictory = round?.winner==="player" && !round.multiplayer && worlds[round.background].boss;
+      announceLevelUp(previousLevel,currentLevel,bossVictory ? 3900 : 0);
+    }
     if (!round) paintTerrain(battleBackgroundIndex());
   };
   if (navigator.locks) navigator.locks.request(legacyGemKey, update).catch(update);

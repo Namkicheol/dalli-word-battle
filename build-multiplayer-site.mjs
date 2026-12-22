@@ -9,7 +9,8 @@ const assetTypes = {
   "voxel3d.js":"text/javascript; charset=utf-8",
   "voxel-scenes.js":"text/javascript; charset=utf-8",
   "multiplayer.js":"text/javascript; charset=utf-8",
-  "fireworks.wav":"audio/wav"
+  "fireworks.wav":"audio/wav",
+  "level-flame.png":"image/png"
 };
 const assets = {};
 for (const [name,mime] of Object.entries(assetTypes)) {
