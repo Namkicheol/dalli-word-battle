@@ -13155,7 +13155,7 @@ function configureAudioSession(type) {
 }
 
 function mediaAudio(name) {
-  let source = "fireworks.wav?v=20261220-party";
+  let source = "fireworks.wav?v=20261222-dragon";
   if (name !== "firework") {
     audioAssets ??= JSON.parse($("game-audio").textContent);
     const format = name === "music" ? "mpeg" : "wav";
@@ -13225,7 +13225,7 @@ function primeSound() {
       },() => {});
       decoding?.catch(() => {});
     }
-    fetch("fireworks.wav?v=20261220-party").then(response => {
+    fetch("fireworks.wav?v=20261222-dragon").then(response => {
       if (!response.ok) throw new Error("firework audio unavailable");
       return response.arrayBuffer();
     }).then(bytes => context.decodeAudioData(bytes)).then(buffer => {
@@ -13940,11 +13940,10 @@ function finish(won, blocked = false, defense = "") {
   round.finishTime = performance.now();
   syncMusic();
   if (won) {
-    if (!playSound("victory", .48, .31)) {
+    const bossSound = worlds[round.background].boss &&
+      (playSound("firework",.68,.12) || playMobileEffect("firework",.68,.12,1));
+    if (!bossSound && !playSound("victory", .48, .31)) {
       soundEffect([[523,.31,.12,.075],[659,.43,.12,.075],[784,.55,.27,.085]]);
-    }
-    if (worlds[round.background].boss && !playSound("firework",.52,.42)) {
-      playMobileEffect("firework",.52,.42,1);
     }
   } else {
     soundEffect([[392,.31,.13,.07],[330,.44,.13,.07],[262,.57,.22,.08]]);
