@@ -199,6 +199,81 @@
     }
   }
 
+  function glowingColor(color,amount) {
+    const value = parseInt(color.slice(1),16);
+    const light = [255,245,192];
+    const source = [value>>16,(value>>8)&255,value&255];
+    return "#"+source.map((channel,i) => Math.round(channel+(light[i]-channel)*amount)
+      .toString(16).padStart(2,"0")).join("");
+  }
+
+  function defeatedDragon(scene,x,y,z,winAge,motion) {
+    const age = motion ? Math.max(0,winAge)/1000 : 3.1;
+    const burstTime = .95;
+    const centerY = y+1.18;
+    const lightColors = ["#fff7cd","#ffd777","#eab6ff","#ff9c56"];
+
+    if (age < burstTime) {
+      const start = scene.boxes.length;
+      dragon(scene,x,y+.24*age,z);
+      const charge = Math.min(1,Math.round(age/burstTime*16)/16);
+      for (let i=start;i<scene.boxes.length;i++) {
+        const box = scene.boxes[i];
+        box.color = glowingColor(box.color,.12+.86*charge);
+        box.top = glowingColor(box.top || box.color,.30+.70*charge);
+        box.softLight = true;
+      }
+      // Short bars of light grow outward as the dragon charges up.
+      for (let i=0;i<9;i++) {
+        const angle = i*Math.PI*2/9+.18;
+        const radius = .82+charge*.67;
+        const px = x+Math.cos(angle)*radius;
+        const py = centerY+Math.sin(angle)*radius+.22*charge;
+        const first = scene.boxes.length;
+        scene.cube(px,py,z-.06+(i%3)*.12,.07+.09*charge,.16+.60*charge,.095,
+          lightColors[i%lightColors.length],"#fffbe8");
+        rotateBoxes(scene,first,rotation(px,py,z-.06+(i%3)*.12,0,angle-Math.PI/2));
+      }
+    } else if (age < 2.55) {
+      // Break the original body into moving, individually rotating voxel pieces.
+      const start = scene.boxes.length;
+      dragon(scene,x,y+.23,z);
+      const parts = scene.boxes.splice(start);
+      const t = Math.min(1,(age-burstTime)/1.60);
+      const distance = 1.55*(1-Math.exp(-3*t));
+      const shrink = .77*(1-t*.82);
+      for (const [i,part] of parts.entries()) {
+        const dx = part.x-x, dy = part.y-centerY, dz = part.z-z;
+        const angle = i*2.39996;
+        const size = Math.hypot(dx,dy,dz) || 1;
+        const px = x+dx+(dx/size*.76+Math.cos(angle)*.24)*distance;
+        const py = Math.max(.10,part.y+(dy/size*.54+.55)*distance-1.00*t*t);
+        const pz = z+dz+(dz/size*.72+Math.sin(angle)*.24)*distance;
+        scene.boxes.push({
+          x:px,y:py,z:pz,w:part.w*shrink,h:part.h*shrink,d:part.d*shrink,
+          color:glowingColor(part.color,Math.max(.18,.86-t*.68)),
+          top:lightColors[i%lightColors.length],mask:63,softLight:true,
+          rotation:rotation(px,py,pz,t*(i%3-1)*2.7,t*(i%5-2)*1.4)
+        });
+      }
+    }
+
+    // Three successive showers of gold, violet and white sparks follow the
+    // shockwaves in the defeat effect, then fade out of the arena.
+    for (const [pulse,started] of [.95,1.79,2.39].entries()) {
+      const t = (age-started)/1.35;
+      if (t < 0 || t >= 1) continue;
+      const radius = .22+1.91*Math.pow(t,.65);
+      for (let i=0;i<18;i++) {
+        const angle = i*Math.PI*2/18+pulse*.43;
+        const size = (.20+(i%3)*.027)*(1-t*.83);
+        const py = Math.max(.15,centerY+Math.sin(angle)*radius*.72+.45*t);
+        scene.cube(x+Math.cos(angle)*radius,py,z+Math.sin(i*2.4)*radius*.67,
+          size,size,size,lightColors[(i+pulse)%4],"#fffbe8");
+      }
+    }
+  }
+
   function flyingAvatar(scene,avatar,x,y,z,scale,depth,flap,flutter) {
     if (avatar.kind === "dragon") {
       // Replace the preset's flat wing pixels with articulated solid wings.
@@ -341,16 +416,18 @@
     const {cube,text} = scene;
     const dungeon = world===7;
     const boss = dungeon && !friend && !group;
+    const bossDefeated = boss && winner==="player";
     const canFly = avatar => avatar?.kind === "dragon" || avatar?.outfit?.cape === "redCape";
     const flying = group ? group.some(p=>p.won && canFly(p.avatar))
       : winner==="player" ? canFly(player) : winner==="cpu" && (boss || canFly(monster));
     const spacing = 2.43;
     const ordinaryScale = group ? Math.min(width/(group.length*spacing+1.4),height/(4.65+.19*(group.length-2)))
       : Math.min(width/(dungeon ? 6.8 : 6.2),height/(dungeon ? 4.75 : 4.45));
-    const scale = flying ? Math.min(ordinaryScale,height/6.25,width/(group ? group.length*spacing+2.9 : 8.8)) : ordinaryScale;
+    const celebration = flying || bossDefeated;
+    const scale = celebration ? Math.min(ordinaryScale,height/6.25,width/(group ? group.length*spacing+2.9 : 8.8)) : ordinaryScale;
     const visibleHalf = Math.max(3.05,width/scale*.49);
     terrain(scene,world,floor,visibleHalf);
-    const spread = Math.min(visibleHalf-.95,width/scale*.24,flying?2.25:Infinity);
+    const spread = Math.min(visibleHalf-.95,width/scale*.24,celebration?2.25:Infinity);
     const pScale = .095;
     const playerY = Math.min(12,Math.max(-4,playerLift))/scale;
     const cpuY = Math.min(12,Math.max(-4,cpuLift))/scale;
@@ -411,7 +488,8 @@
         addSprite(scene,monster,spread,cpuY,.1,pScale,.92,false,true);
         addCape(scene,monster,spread,cpuY,.1,pScale,.92);
         addGear(scene,monster,spread,cpuY,.1,pScale,.92);
-      } else if (boss) dragon(scene,spread,cpuY,.1);
+      } else if (bossDefeated) defeatedDragon(scene,spread,0,.1,winAge,motion);
+      else if (boss) dragon(scene,spread,cpuY,.1);
       else addSprite(scene,monster,spread,cpuY,.1,pScale,.61,true);
       if (winner==="cpu" && !boss && !canFly(monster)) crown(spread,headTop(monster,pScale)+cpuY,.1);
     }
@@ -462,7 +540,7 @@
         cube(localX+Math.cos(a)*r,y,.48+(i%2)*.23,.09,.11,.09,colors[i%2]);
       }
     }
-    view.render({boxes:scene.boxes,billboards:scene.billboards,target:[0,flying?1.6:1.03,0],scale});
+    view.render({boxes:scene.boxes,billboards:scene.billboards,target:[0,celebration?1.6:1.03,0],scale});
   }
 
   function jump(view,{width,height,floor,world,player,tiles,avatarX,avatarY=0,jumping=false,friend}) {
