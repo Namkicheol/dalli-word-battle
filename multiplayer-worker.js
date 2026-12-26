@@ -41,10 +41,10 @@ function json(origin, status, body) {
 
 async function readBody(request) {
   if (Number(request.headers.get("content-length")) > MAX_BODY) {
-    throw new RoomError(413,"초대 정보가 너무 커.");
+    throw new RoomError(413,"초대 정보가 너무 커요.");
   }
   const reader = request.body?.getReader();
-  if (!reader) throw new RoomError(400,"요청을 다시 확인해 줘.");
+  if (!reader) throw new RoomError(400,"요청을 다시 확인해 주세요.");
   const decoder = new TextDecoder();
   let text = "";
   let size = 0;
@@ -54,7 +54,7 @@ async function readBody(request) {
     size += value.byteLength;
     if (size > MAX_BODY) {
       await reader.cancel();
-      throw new RoomError(413,"초대 정보가 너무 커.");
+      throw new RoomError(413,"초대 정보가 너무 커요.");
     }
     text += decoder.decode(value,{stream:true});
   }
@@ -62,7 +62,7 @@ async function readBody(request) {
     const body = JSON.parse(text+decoder.decode());
     if (body && typeof body === "object" && !Array.isArray(body)) return body;
   } catch {}
-  throw new RoomError(400,"요청을 다시 확인해 줘.");
+  throw new RoomError(400,"요청을 다시 확인해 주세요.");
 }
 
 function randomHex(bytes) {
@@ -154,7 +154,7 @@ async function getDictionary(env,language) {
   })().catch(error => {
     dictionaryCache.delete(key);
     console.error("Multiplayer dictionary",error.message);
-    throw new RoomError(503,"단어 사전을 불러오고 있어. 잠깐 뒤 다시 해 줘.");
+    throw new RoomError(503,"단어 사전을 불러오고 있어요. 잠시 후 다시 시도해 주세요.");
   });
   dictionaryCache.set(key,{promise,expires:Date.now()+600_000});
   return promise;
@@ -169,7 +169,7 @@ function hasReply(dictionary,word,language,used,maxLength=Infinity) {
 async function readRoom(db,id) {
   const row = await db.prepare("SELECT room_json FROM multiplayer_rooms WHERE id = ? AND expires_at > ?")
     .bind(id,Date.now()).first();
-  if (!row) throw new RoomError(404,"초대 방을 찾을 수 없어. 새 초대 링크를 만들어 줘.");
+  if (!row) throw new RoomError(404,"초대 방을 찾을 수 없어요. 새 초대 링크를 만들어 주세요.");
   return JSON.parse(row.room_json);
 }
 
@@ -184,15 +184,21 @@ async function updateRoom(db,room,revision) {
 
 async function createRoom(db,body) {
   if (!["battle","jump"].includes(body.mode) || !["ko","en"].includes(body.language)) {
-    throw new RoomError(400,"게임 종류와 언어를 확인해 줘.");
+    throw new RoomError(400,"게임 종류와 언어를 확인해 주세요.");
   }
   const {player,token} = await newPlayer(body.profile);
-  const groupBattle = body.mode === "battle" && body.groupBattle === true;
+  const coop = body.mode === "battle" && body.coop === true;
+  const groupBattle = body.mode === "battle" && (body.groupBattle === true || coop);
   const room = {
     id:randomHex(16),mode:body.mode,language:body.mode === "jump" ? "ko" : body.language,
     status:"waiting",players:[player],turn:null,history:[],winner:null,reason:null,revision:0
   };
   if (groupBattle) Object.assign(room,{groupBattle:true,maxPlayers:4});
+  if (coop) room.coop = true;
+  if (room.mode==="jump") {
+    const starters=["비행기","사과","두부","참새","복숭아","화산","껍질","꽃밭","첫눈","바느질"];
+    room.starter=starters[Math.floor(Math.random()*starters.length)];
+  }
   const now = Date.now();
   await db.prepare("INSERT INTO multiplayer_rooms (id,room_json,revision,expires_at) VALUES (?,?,?,?)")
     .bind(room.id,JSON.stringify(room),0,now+ROOM_TTL).run();
@@ -208,10 +214,10 @@ async function joinRoom(db,id,body) {
     const room = await readRoom(db,id);
     const maxPlayers = room.groupBattle ? room.maxPlayers : 2;
     if (room.status !== "waiting") {
-      throw new RoomError(409,room.groupBattle ? "이미 게임을 시작한 방이야." : "이미 두 친구가 게임을 시작한 방이야.");
+      throw new RoomError(409,room.groupBattle ? "이미 게임을 시작한 방이에요." : "이미 두 친구가 게임을 시작한 방이에요.");
     }
     if (room.players.length >= maxPlayers) {
-      throw new RoomError(409,"초대 방이 가득 찼어.");
+      throw new RoomError(409,"초대 방이 가득 찼어요.");
     }
     const revision = room.revision;
     room.players.push(player);
@@ -221,18 +227,18 @@ async function joinRoom(db,id,body) {
     }
     if (await updateRoom(db,room,revision)) return {room:publicRoom(room),token,playerId:player.id};
   }
-  throw new RoomError(409,"친구가 먼저 들어왔어. 새 방을 만들어 줘.");
+  throw new RoomError(409,"친구가 먼저 들어왔어요. 새 방을 만들어 주세요.");
 }
 
 async function requireToken(request) {
   const token = request.headers.get("Authorization")?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
-  if (!token) throw new RoomError(401,"초대 방에 다시 들어가 줘.");
+  if (!token) throw new RoomError(401,"초대 방에 다시 들어가 주세요.");
   return hashToken(token);
 }
 
 function getPlayer(room,tokenHash) {
   const player = room.players.find(entry => entry.tokenHash === tokenHash);
-  if (!player) throw new RoomError(403,"이 방의 참가자만 게임할 수 있어.");
+  if (!player) throw new RoomError(403,"이 방의 참가자만 게임할 수 있어요.");
   return player;
 }
 
@@ -251,16 +257,21 @@ function nextActivePlayer(room,playerId) {
 
 function startGroupBattle(room,player) {
   if (!room.groupBattle || room.status !== "waiting") {
-    throw new RoomError(409,"이미 시작했거나 시작할 수 없는 방이야.",publicRoom(room));
+    throw new RoomError(409,"지금은 이 방에서 게임을 시작할 수 없어요.",publicRoom(room));
   }
   if (room.players[0].id !== player.id) {
-    throw new RoomError(403,"방장만 게임을 시작할 수 있어.",publicRoom(room));
+    throw new RoomError(403,"방장만 게임을 시작할 수 있어요.",publicRoom(room));
   }
   if (room.players.length < 2) {
-    throw new RoomError(409,"친구가 한 명 이상 들어와야 시작할 수 있어.",publicRoom(room));
+    throw new RoomError(409,"친구가 한 명 이상 들어와야 시작할 수 있어요.",publicRoom(room));
   }
   room.status = "playing";
   room.turn = player.id;
+  if (room.coop) {
+    room.maxBossHP = room.bossHP = room.players.length * 4;
+    room.lives = 3;
+    room.skipAt = Date.now() + 60_000;
+  }
 }
 
 function resignGroupBattle(room,player) {
@@ -275,28 +286,51 @@ function resignGroupBattle(room,player) {
   player.left = true;
   const active = room.players.filter(entry => !entry.left);
   if (active.length <= 1) {
-    finishRoom(room,active[0]?.id ?? null,"resign");
+    finishRoom(room,room.coop ? null : active[0]?.id ?? null,"resign");
   } else if (room.turn === player.id) {
     room.turn = nextActivePlayer(room,player.id).id;
+    if (room.coop) room.skipAt = Date.now() + 60_000;
   }
+}
+
+function passCoop(room,player) {
+  if (room.turn !== player.id && Date.now() < room.skipAt) {
+    throw new RoomError(409,"친구가 아직 생각 중이에요.",publicRoom(room));
+  }
+  room.lives--;
+  room.lastPass = room.history.length;
+  room.resetChain = true;
+  if (!room.lives) return finishRoom(room,null,"lives");
+  room.turn = nextActivePlayer(room,room.turn).id;
+  room.skipAt = Date.now() + 60_000;
 }
 
 function playBattle(room,player,body,dictionary) {
   const reject = message => {throw new RoomError(400,message,publicRoom(room));};
-  if (room.turn !== player.id) return reject("친구 차례야. 조금만 기다려 줘.");
+  if (room.turn !== player.id) return reject("친구 차례예요. 조금만 기다려 주세요.");
   const word = normalizeWord(body.word);
   if (!wordPattern(room.language).test(word) || word.length > 20 || !dictionary.words.has(word)) {
-    return reject("명사 목록에서 찾을 수 없어. 명사를 써 줘.");
+    return reject("명사 목록에서 찾을 수 없어요. 명사를 써 주세요.");
   }
   const used = new Set(room.history.map(entry => entry.word));
-  if (used.has(word)) return reject("이미 쓴 단어야.");
-  const previous = room.history.at(-1)?.word;
+  if (used.has(word)) return reject("이미 쓴 단어예요.");
+  const previous = room.resetChain ? "" : room.history.at(-1)?.word;
   if (previous && !allowedStarts(previous.at(-1),room.language).includes(word[0])) {
-    return reject("앞 단어의 끝 글자로 시작해야 해.");
+    return reject("앞 단어의 끝 글자로 시작해야 해요.");
   }
   const hasNext = hasReply(dictionary,word,room.language,used,20);
-  if (!previous && !hasNext) return reject("첫 단어로는 한방 단어를 쓸 수 없어.");
+  if (!previous && !hasNext) return reject("첫 단어로는 한방 단어를 쓸 수 없어요.");
   player.word = word;
+  if (room.coop) {
+    const damage = hasNext ? 1 : 3;
+    room.history.push({playerId:player.id,word,damage});
+    room.resetChain = !hasNext;
+    room.bossHP = Math.max(0,room.bossHP-damage);
+    if (!room.bossHP) return finishRoom(room,"team","boss");
+    room.turn = nextActivePlayer(room,player.id).id;
+    room.skipAt = Date.now() + 60_000;
+    return;
+  }
   room.history.push({playerId:player.id,word});
   if (!hasNext) return finishRoom(room,player.id,"one-shot");
   if (room.history.length >= MAX_TURNS) return finishRoom(room,null,"draw");
@@ -307,15 +341,15 @@ function playJump(room,player,body,dictionary) {
   const reject = message => {throw new RoomError(400,message,publicRoom(room));};
   const word = normalizeWord(body.word);
   if (!wordPattern("ko").test(word) || word.length > 20 || !dictionary.words.has(word)) {
-    return reject("명사 목록에서 찾을 수 없어. 점프할 명사를 써 줘.");
+    return reject("명사 목록에서 찾을 수 없어요. 점프할 명사를 써 주세요.");
   }
-  const previous = player.nextWord || "비행기";
+  const previous = player.nextWord || room.starter || "비행기";
   if (!allowedStarts(previous.at(-1),"ko").includes(word[0])) {
-    return reject("현재 섬 단어의 끝 글자로 시작해야 해.");
+    return reject("현재 섬 단어의 끝 글자로 시작해야 해요.");
   }
   const nextWord = normalizeWord(body.nextWord);
   if (!dictionary.words.has(nextWord) || nextWord.length > 20) {
-    return reject("다음 섬 명사를 확인해 줘.");
+    return reject("다음 섬 명사를 확인해 주세요.");
   }
   const points = hasReply(dictionary,word,"ko",new Set(),20) ? 5 : 10;
   const distance = body.position-player.position;
@@ -323,7 +357,7 @@ function playJump(room,player,body,dictionary) {
   if (!Number.isSafeInteger(body.score) || !Number.isSafeInteger(body.position) ||
       body.score !== player.score+points || distance < 2 || distance > 5 ||
       body.score > 1_000_000) {
-    return reject("점프 점수가 맞지 않아. 다시 확인해 줘.");
+    return reject("점프 점수가 맞지 않아요. 다시 확인해 주세요.");
   }
   player.score = body.score;
   player.position = body.position;
@@ -335,10 +369,10 @@ async function playAction(db,env,id,tokenHash,body) {
   for (let attempt=0;attempt<4;attempt++) {
     const room = await readRoom(db,id);
     const player = getPlayer(room,tokenHash);
-    if (room.status === "finished") throw new RoomError(409,"이미 끝난 게임이야.",publicRoom(room));
+    if (room.status === "finished") throw new RoomError(409,"이미 끝난 게임이에요.",publicRoom(room));
     if (player.left) {
       if (body.type === "resign") return {room:publicRoom(room)};
-      throw new RoomError(409,"이미 게임에서 나왔어.",publicRoom(room));
+      throw new RoomError(409,"이미 게임에서 나왔어요.",publicRoom(room));
     }
     const revision = room.revision;
     if (body.type === "start") {
@@ -350,24 +384,29 @@ async function playAction(db,env,id,tokenHash,body) {
         finishRoom(room,opponent?.id ?? null,"resign");
       }
     } else {
-      if (room.status !== "playing") throw new RoomError(409,"친구가 들어오기를 기다려 줘.",publicRoom(room));
-      if (body.type === "word" && room.mode === "battle") {
+      if (room.status !== "playing") throw new RoomError(409,"친구가 들어오기를 기다려 주세요.",publicRoom(room));
+      if (room.coop && body.revision !== revision) {
+        throw new RoomError(409,"차례가 바뀌었어요. 다시 확인해 주세요.",publicRoom(room));
+      }
+      if (body.type === "pass" && room.coop) {
+        passCoop(room,player);
+      } else if (body.type === "word" && room.mode === "battle") {
         playBattle(room,player,body,await getDictionary(env,room.language));
       } else if (body.type === "jump" && room.mode === "jump") {
         playJump(room,player,body,await getDictionary(env,"ko"));
       } else {
-        throw new RoomError(400,"게임에 맞는 행동을 선택해 줘.");
+        throw new RoomError(400,"게임에 맞는 행동을 선택해 주세요.");
       }
     }
     if (await updateRoom(db,room,revision)) return {room:publicRoom(room)};
   }
   const room = await readRoom(db,id);
-  throw new RoomError(409,"동시에 움직였어. 다시 해 줘.",publicRoom(room));
+  throw new RoomError(409,"동시에 움직였어요. 다시 시도해 주세요.",publicRoom(room));
 }
 
 export async function handleMultiplayer(request,env) {
   const origin = request.headers.get("Origin");
-  if (!allowedOrigins(origin)) return json(origin,403,{error:"허용된 게임 사이트에서 시작해 줘."});
+  if (!allowedOrigins(origin)) return json(origin,403,{error:"허용된 게임 사이트에서 시작해 주세요."});
   if (request.method === "OPTIONS") {
     const headers = {
       "Access-Control-Allow-Methods":"GET,POST,OPTIONS",
@@ -379,12 +418,12 @@ export async function handleMultiplayer(request,env) {
   }
   const {pathname} = new URL(request.url);
   try {
-    if (!env.DB) throw new RoomError(503,"친구 연결 서버가 준비 중이야.");
+    if (!env.DB) throw new RoomError(503,"친구 연결 서버가 준비 중이에요.");
     if (pathname === "/api/multi/rooms" && request.method === "POST") {
       return json(origin,201,await createRoom(env.DB,await readBody(request)));
     }
     const match = pathname.match(/^\/api\/multi\/rooms\/([0-9a-f]{32})(?:\/(join|action))?$/);
-    if (!match) throw new RoomError(404,"게임 방 주소를 확인해 줘.");
+    if (!match) throw new RoomError(404,"게임 방 주소를 확인해 주세요.");
     const [,id,route] = match;
     if (route === "join" && request.method === "POST") {
       return json(origin,200,await joinRoom(env.DB,id,await readBody(request)));
@@ -398,11 +437,11 @@ export async function handleMultiplayer(request,env) {
     if (route === "action" && request.method === "POST") {
       return json(origin,200,await playAction(env.DB,env,id,tokenHash,await readBody(request)));
     }
-    throw new RoomError(405,"지원하지 않는 요청이야.");
+    throw new RoomError(405,"지원하지 않는 요청이에요.");
   } catch (error) {
     if (!(error instanceof RoomError)) console.error("Multiplayer API",error.message);
     return json(origin,error.status||500,{
-      error:error instanceof RoomError ? error.message : "친구 연결이 잠시 어려워. 다시 해 줘.",
+      error:error instanceof RoomError ? error.message : "친구 연결이 잠시 어려워요. 다시 시도해 주세요.",
       ...(error.room?{room:error.room}:{})
     });
   }

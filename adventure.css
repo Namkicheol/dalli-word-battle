@@ -1,0 +1,53 @@
+#levelBadge{background:transparent;border:0;color:inherit;padding:0}
+.game-modes .pixel small{display:block;font-size:.86rem;font-weight:700;line-height:1.35;margin-top:6px;color:#213e28}
+#jumpGoal{color:#153f56}
+.adventure-links{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:20px}
+.adventure-links button{background:#283a27;border:2px solid #56724d;box-shadow:inset 0 3px #ffffff14,0 4px #0b110c;color:#eff9e7;font-weight:800;display:flex;align-items:center;justify-content:center;gap:3px;min-height:66px;padding:7px 1px 10px}
+.adventure-links button:hover,.adventure-links button:focus-visible{background:#354e32;border-color:#a5d47c}
+.adventure-links canvas{pointer-events:none;width:50px;height:45px;image-rendering:pixelated;filter:drop-shadow(0 3px #101b16)}
+.adventure-links button:active{transform:translateY(2px);box-shadow:none}
+.adventure-footer{display:flex;justify-content:space-between;align-items:center;gap:4px;margin-top:17px;font-size:.91rem;color:#b7d5a7;font-weight:700}
+#advStage{position:relative;background:radial-gradient(ellipse at 50% 85%,#527a60,#233e38 60%,#142720);border:2px solid #56724d}
+#advPreview{width:100%;height:clamp(140px,27svh,245px);display:block;cursor:grab}
+#advRotate{position:absolute;bottom:5px;right:5px;background:#142319d9;font-size:.86rem}
+#advProgress{padding:10px 0;color:#ffdb8c;font-weight:800;font-size:.97rem}
+#advList{margin:12px 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#advList[data-page=pets]{grid-template-columns:repeat(2,minmax(0,1fr))}
+#advList button{min-height:58px;padding:6px 3px;font-size:.91rem;word-break:keep-all}
+#advList small{display:block;font-size:.8rem;color:#c1daa8;margin-top:2px}
+#advList [aria-pressed=true]{color:#fff6c7;background:#51452a;border-color:#fbc863;box-shadow:inset 0 0 0 1px #fbc863}
+#advList [aria-pressed=true] small{color:#ffe298}
+#advList .adv-locked:not([aria-pressed=true]){background:#1c2a1d;color:#c4d0bd}
+#adventure{width:min(510px,calc(100% - 18px));max-height:94dvh;overscroll-behavior:contain}
+#advDetails,#advFiles p{font-size:.94rem;color:#dfefd4;word-break:keep-all;overflow-wrap:anywhere}
+#advActions,.adv-file-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#advActions:not(:empty){margin:14px 0 5px}
+#advActions button{flex:1 1 auto}
+#advFile{width:100%;border:1px dashed #699763;padding:10px;background:#101f13}
+#advFile::file-selector-button{min-height:40px;background:#9ed480;color:#182719;border:0;font-weight:800}
+#advFiles h3{margin-bottom:6px;color:#ffe19f}
+#advFileStatus,#worldUnlock{overflow-wrap:anywhere;word-break:keep-all}
+#enterPortal{--button:#b8c0ff;margin:0 4px 9px 0}
+.jump-island.treasure{background:#edb346;border-top-color:#fff6aa}
+.gold-jump{color:#ffe689}
+@media(max-width:700px){
+ .adventure-links{gap:5px;margin-top:15px}
+ .adventure-links button{flex-direction:column;gap:0;font-size:clamp(.72rem,3.35vw,.93rem);padding:2px 0 8px}
+ .adventure-footer{font-size:.82rem}
+ .game-modes .pixel small{font-size:.8rem}
+ .game-modes .pixel{padding-inline:8px}
+ #adventure{padding:12px}
+ #advList button{font-size:.83rem}
+}
+@media(orientation:landscape) and (max-height:510px){
+ .shell:has(#gamePicker:not([hidden])) .scene{min-height:124px}
+ #gamePicker:not([hidden]){padding:8px 14px 12px}
+ #gamePickerTitle{display:none}
+ .adventure-links{margin-top:12px}
+ .adventure-links button{min-height:46px;padding:1px}
+ .adventure-footer{margin-top:8px}
+ #advPreview{height:142px}
+}
+#duel.wind-away .actor.cpu{visibility:hidden}
+#windSkill{color:#b3f5ff;border-color:#6bb2c8}
+#windSkill[aria-pressed=true]{background:#8fe6f8;color:#122a39}

@@ -9,6 +9,13 @@ const assetTypes = {
   "voxel3d.js":"text/javascript; charset=utf-8",
   "voxel-scenes.js":"text/javascript; charset=utf-8",
   "multiplayer.js":"text/javascript; charset=utf-8",
+  "adventure.js":"text/javascript; charset=utf-8",
+  "house.js":"text/javascript; charset=utf-8",
+  "adventure.css":"text/css; charset=utf-8",
+  "house.css":"text/css; charset=utf-8",
+  "coop.css":"text/css; charset=utf-8",
+  "dungeon.mp3":"audio/mpeg",
+  "temple.mp3":"audio/mpeg",
   "fireworks.wav":"audio/wav",
   "level-flame.png":"image/png"
 };
@@ -42,10 +49,10 @@ async function serveAsset(request) {
     "Content-Length":String(asset.length),
     "X-Content-Type-Options":"nosniff"
   };
-  if (asset.mime === "audio/wav") headers["Accept-Ranges"]="bytes";
+  if (asset.mime.startsWith("audio/")) headers["Accept-Ranges"]="bytes";
   if (request.method === "HEAD") return new Response(null,{headers});
   const range = request.headers.get("Range");
-  if (range && asset.mime === "audio/wav") {
+  if (range && asset.mime.startsWith("audio/")) {
     const match = /^bytes=(\\d*)-(\\d*)$/.exec(range);
     let start = match?.[1] ? Number(match[1]) : 0;
     let end = match?.[2] ? Number(match[2]) : asset.length-1;

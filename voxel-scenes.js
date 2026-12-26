@@ -8,7 +8,8 @@
     {accent:"#dba963", glow:"#ffe1a2"},
     {accent:"#4bad9a", glow:"#baffec"},
     {accent:"#9b8fc7", glow:"#cafff8"},
-    {accent:"#e45438", glow:"#ffd278"}
+    {accent:"#e45438", glow:"#ffd278"},
+    {accent:"#51d8ff", glow:"#fff5ad"}
   ];
 
   function makeScene() {
@@ -316,6 +317,231 @@
     return avatar.height*scale;
   }
 
+  function star(scene,x,y,z,size,color) {
+    scene.cube(x,y,z,size*.33,size,size*.33,color);
+    scene.cube(x,y,z,size*.86,size*.3,size*.33,color);
+    scene.cube(x,y,z,size*.33,size*.3,size*.86,color);
+  }
+
+  function guardian(scene,x,y,z,time) {
+    const blue="#3567c6", indigo="#393f9c", ice="#8aedff", amber="#ecad39";
+    const block = (dx,dy,dz,...args) => scene.cube(x+dx,y+dy,z+dz,...args);
+    const pulse = Math.sin(time*3);
+    block(0,1.25,0,1.03,.90,.67,indigo,blue);
+    block(0,1.49,0,1.26,.19,.79,blue,ice);
+    block(0,.87,0,1.1,.14,.75,amber,gold);
+    block(0,1.97,0,.88,.62,.69,blue,ice);
+    block(0,1.98,.36,.74,.33,.10,indigo);
+    block(0,2.21,.41,.16,.33,.12,amber,gold);
+    block(0,2.25,.47,.1,.14,.08,ice);
+    block(0,1.25,.38,.47,.47,.13,amber,gold);
+    star(scene,x,y+1.25,z+.49,.45+.06*pulse,"#fffad2");
+    for (const s of [-1,1]) {
+      block(s*.2,1.99,.422,.23,.095,.05,"#c5ffff");
+      block(s*.47,2.22,0,.16,.4,.31,amber,gold);
+      block(s*.55,2.47,0,.10,.19,.18,gold);
+      block(s*.31,.49,0,.41,.68,.47,blue,ice);
+      block(s*.32,.18,.08,.49,.3,.66,indigo,ice);
+      block(s*.32,.29,.09,.5,.07,.66,amber,gold);
+      const bob = .06*Math.sin(time*3+s);
+      block(s*.83,1.5+bob,0,.51,.46,.72,blue,ice);
+      block(s*.83,1.65+bob,0,.55,.08,.76,amber,gold);
+      block(s*.9,1.1+bob,0,.29,.33,.42,ice);
+      block(s*.94,.83+bob,.03,.49,.47,.61,indigo,blue);
+      block(s*.94,.96+bob,.04,.51,.10,.63,amber,gold);
+      for (let i=0;i<3;i++) {
+        block(s*(.67+i*.23),1.75+i*.18+bob,-.36,.18,.69-i*.07,.23,blue,ice);
+        star(scene,x+s*(.79+i*.3),y+2.29+Math.sin(time+i)*.13,z-.36,.13+i*.025,gold);
+      }
+    }
+  }
+
+  function legendaryGear(scene,avatar,x,y,z,scale,depth,legendary,time) {
+    if (!legendary) return;
+    const head = y+headTop(avatar,scale);
+    const block = (dx,dy,dz,w,h,d,color,top) =>
+      scene.cube(x+dx*scale,head+dy*scale,z+dz*scale,w*scale,h*scale,d*scale,color,top);
+    if (legendary==="crown") {
+      block(0,.18,0,10,1.35,depth/scale+.5,"#de9829",gold);
+      for (let i=-2;i<=2;i++) {
+        const height = i===0 ? 3.9 : Math.abs(i)===2 ? 3 : 1.7;
+        block(i*2,height/2+.72,0,1.6,height,2,"#ffca45",gold);
+        block(i*2,height+.85,0,1,1,1,"#fff9bd");
+      }
+      block(0,.7,depth/(2*scale)+.5,1.9,1.9,1,"#65eafa","#eeffff");
+      for (const side of [-1,1]) star(scene,x+side*6*scale,head+(3+Math.sin(time*4+side))*scale,z,1.75*scale,gold);
+      return;
+    }
+    const sun = legendary==="sun";
+    const edge = sun ? "#ffe15c" : "#dfffff";
+    const feather = sun ? "#ff8533" : "#7adfff";
+    const shadow = sun ? "#ee4730" : "#4a9ce5";
+    const shoulder = y+(avatar.height-12)*scale;
+    const back = z-depth*.65;
+    for (const side of [-1,1]) {
+      const first = scene.boxes.length;
+      for (let i=0;i<6;i++) {
+        const dx = (4+i*1.85)*side;
+        const length = [5,7,8,7,5,3][i];
+        const top = i*1.6+.5;
+        const p = x+dx*scale, q = shoulder+top*scale, r = back-i*.48*scale;
+        scene.cube(p,q-length*scale*.5,r,2*scale,length*scale,1.54*scale,feather,edge);
+        scene.cube(p,q,r,2*scale,scale,1.66*scale,edge);
+        scene.cube(p,q-(length+.35)*scale,r,1.66*scale,1.65*scale,1.43*scale,shadow,feather);
+        scene.cube(p,q-(length*.5)*scale,r+.85*scale,scale,2.3*scale,scale*.46,edge);
+      }
+      rotateBoxes(scene,first,rotation(x+side*4*scale,shoulder,back,0,side*Math.sin(time*4)*.18));
+      star(scene,x+side*15*scale,shoulder+(7+Math.sin(time*4))*scale,back,1.9*scale,edge);
+    }
+  }
+
+  // Local units keep the hatchling, flying mount and jump companion in proportion.
+  function petModel(scene,x,y,z,size,stage,time,mounted,kind,windAge) {
+    const block = (dx,dy,dz,w,h,d,color,top) =>
+      scene.cube(x+dx*size,y+dy*size,z+dz*size,w*size,h*size,d*size,color,top);
+    const fox = kind==="fox", cat = kind==="cat", griffin = kind==="griffin";
+    if ((cat || fox) && stage===1) {
+      block(0,.18,0,1.62,.37,1.36,"#c77a44","#fcbd65");
+      block(0,.39,0,1.39,.14,1.12,"#ffbea1","#ffe2be");
+      for (const s of [-1,1]) {
+        block(s*.76,.43,0,.18,.32,1.38,"#f3ac52",gold);
+        block(0,.43,s*.61,1.59,.22,.17,"#ec923f",gold);
+      }
+      block(0,.54,.05,.95,.28,.77,fox ? "#d7f3ff" : "#ffa857");
+      block(.35,.68,.23,.52,.42,.52,fox ? "#f2ffff" : "#ffbc6d");
+      for (const s of [-1,1]) block(.35+s*.19,.94,.21,.14,.19,.14,fox ? "#6bcaff" : "#df7c37");
+      return;
+    }
+    if (cat || fox) {
+      const fur=fox ? "#e6f8ff" : "#f99741", tip=fox ? "#73caff" : "#ba5e32";
+      const face=stage===2 ? 1.22 : 1;
+      block(0,.69,-.07,.87,.77,1.41,fur);
+      block(0,1.23,.55,1.12*face,.89*face,.88,fur);
+      block(0,1.11,1.01,.58,.28,.16,"#fff6e0");
+      block(0,1.17,1.105,.16,.1,.05,"#dc7683");
+      for (const s of [-1,1]) {
+        block(s*.4,1.78,.49,.32,.3,.36,tip);
+        block(s*.46,2,.49,.18,.19,.21,tip);
+        block(s*.4,1.78,.68,.16,.19,.05,"#ffd6c2");
+        block(s*.29,1.34,1,.16,.22,.05,"#30577b");
+        block(s*.29,1.4,1.035,.069,.063,.024,"#fffefd");
+        block(s*.37,.45,-.49,.31,.68,.41,fur);
+        block(s*.31,.39,.45,.25,.59,.29,fur);
+        for (const leg of [-.44,.54]) block(s*.34,.12,leg,.31,.21,.39,"#fffbed");
+        if (cat) block(s*.19,1.59,1,.1,.18,.045,tip);
+      }
+      const first=scene.boxes.length;
+      for (let i=0;i<5;i++) {
+        const w=fox ? [.36,.51,.62,.51,.32][i] : .27;
+        block(.16+i*.17,.62+i*.22,-.82-i*.12,w,w+.06,w,i===4 ? "#fffbed" : i%2 && cat ? tip : fur);
+      }
+      rotateBoxes(scene,first,rotation(x,y+.62*size,z-.82*size,0,.28*Math.sin(time*4)));
+      return;
+    }
+    const sea = griffin ? "#d38836" : "#16bfae";
+    const mint = griffin ? "#ffeac2" : "#72f3d1";
+    const teal = griffin ? "#98613e" : "#137f99";
+    const cream = "#fff3bb";
+    if (stage===1) {
+      block(0,.22,0,.83,.42,.83,"#ffd489",cream);
+      block(0,.71,0,1.07,.62,1.07,cream,"#fffceb");
+      block(0,1.15,0,.8,.31,.8,cream,"#fffceb");
+      block(0,1.37,0,.46,.16,.46,cream);
+      block(-.21,.78,.55,.28,.25,.05,sea);
+      block(.28,.56,.55,.21,.19,.05,mint);
+      block(0,1.17,.41,.24,.20,.05,sea);
+      for (const s of [-1,1]) block(.55*s,.66,0,.05,.24,.25,sea);
+      return;
+    }
+    const adult = stage===4;
+    const face = stage===2 ? 1.2 : 1;
+    const wave = windAge<650 ? 1.72*Math.sin(windAge*Math.PI/135) : Math.sin(time*(adult ? 5 : 8));
+    block(0,.74,-.13,1,.88,1.77,teal,sea);
+    block(0,.62,.72,.74,.61,.19,cream);
+    block(0,1.11,.68,.75,.72,.71,sea,mint);
+    block(0,1.44,.94,1.06*face,.83*face,.91,griffin ? "#fffdf2" : sea,mint);
+    if (griffin) {
+      block(0,1.29,1.58,.51,.33,.53,"#f79e26",gold);
+      block(0,1.11,1.79,.29,.19,.16,"#e88923");
+      block(0,1.92,.68,.28,.19,.39,"#fffdf2");
+    } else {
+      block(0,1.29,1.52,.83,.37,.42,mint,"#a6ffe3");
+      block(0,1.05,1.46,.72,.13,.46,cream);
+    }
+    for (const s of [-1,1]) {
+      block(s*.31*face,1.57,1.405,.19,.28,.055,"#27547b");
+      block(s*.31*face-.024,1.635,1.44,.082,.091,.026,"#ffffff");
+      block(s*.53*face,1.56,1.16,.045,.19,.16,"#27547b");
+      if (!griffin) block(s*.21,1.36,1.74,.112,.073,.03,teal);
+      block(s*.36,1.91,.71,.19,.33,.21,gold,cream);
+      if (stage>=3) block(s*.4,2.12,.62,.13,.23,.14,cream);
+      for (const leg of [-.71,.41]) {
+        block(s*.39,.37,leg,.31,.56,.37,sea,mint);
+        block(s*.39,.13,leg+.09,.33,.18,.47,teal,sea);
+        block(s*.39,.1,leg+.35,.25,.11,.12,cream);
+      }
+      const first = scene.boxes.length;
+      for (let i=0;i<(adult?6:4);i++) {
+        const h = [.5,.67,.81,.68,.54,.34][i];
+        const dx = s*(.53+i*.26);
+        block(dx,1+i*.1-h*.5,-.26-i*.08,.28,h,.16,griffin ? "#fff9e5" : stage===2 ? mint : "#51d5f0",mint);
+        block(dx,1+i*.1,-.26-i*.08,.28,.16,.2,teal,mint);
+      }
+      rotateBoxes(scene,first,rotation(x+s*.47*size,y+size,z-.26*size,0,s*(.15+.54*wave)));
+    }
+    for (let i=0;i<5;i++) {
+      const w=.43-i*.065;
+      const tx=i*.085+Math.sin(time*5-i*.55)*i*.04;
+      block(tx,.65-i*.053,-1-i*.25,w,w,.33,sea,mint);
+      block(tx,.65-i*.053+w/2,-1-i*.25,.12,.21,.17,gold);
+    }
+    if (mounted) {
+      block(0,1.19,-.42,1.08,.16,.91,"#b55338",gold);
+      for (const s of [-1,1]) block(s*.54,.98,-.42,.12,.49,.23,"#ce843d",gold);
+    }
+  }
+
+  function canRide(pet,kind) {
+    return pet===4 && (kind==="dragon" || kind==="griffin");
+  }
+
+  function adventurer(scene,avatar,x,y,z,scale,depth,{pet,petKind,riding,legendary,time,guard=Infinity,arms=0,fly=false,windAge=Infinity,windTarget}) {
+    const unit = scale/.095;
+    if (riding && canRide(pet,petKind)) {
+      const size = unit*1.03;
+      y += (.34+.11*Math.sin(time*3.4))*unit;
+      petModel(scene,x,y,z,size,pet,time,true,petKind,windAge);
+      if (windAge<650) gust(scene,x+size*.72,y+size,z,windTarget,windAge);
+      y += 1.04*size;
+      z -= .41*size;
+    } else if (pet) {
+      const t = Math.max(0,Math.min(1,guard/800));
+      const swoop = Math.sin(t*Math.PI);
+      const size = [0,.45,.39,.55,.76][pet]*unit;
+      const px = x+(1.18+(pet===4 ? .36 : 0))*unit;
+      const walks = petKind==="cat" || petKind==="fox" || pet===1;
+      const py = y+((walks ? .02 : .45+.16*Math.sin(time*4))+.43*swoop)*unit;
+      petModel(scene,px,py,z+swoop*unit,size,pet,time,false,petKind,windAge);
+      if (windAge<650) gust(scene,px+size*.64,py+size,z,windTarget,windAge);
+    }
+    if (guard>=0 && guard<800 && pet) {
+      for (let i=0;i<14;i++) {
+        const a=i*Math.PI/7+guard*.003;
+        const r=(.83+.32*guard/800)*unit;
+        const u=(.17-.11*guard/800)*unit;
+        star(scene,x+Math.cos(a)*r,y+1.08*unit+Math.sin(a)*r,z+.76*unit,u,i%2 ? "#9efff4" : "#fffac5");
+      }
+    }
+    if (fly) flyingAvatar(scene,avatar,x,y,z,scale,depth,-.62+Math.sin(time*10)*.98,time*9);
+    else {
+      addSprite(scene,avatar,x,y,z,scale,depth,false,true,arms);
+      addCape(scene,avatar,x,y,z,scale,depth,arms);
+      addGear(scene,avatar,x,y,z,scale,depth);
+    }
+    legendaryGear(scene,avatar,x,y,z,scale,depth,legendary,time);
+    return y+headTop(avatar,scale);
+  }
+
   function terrain(scene,world,floor,halfWidth) {
     const {cube} = scene;
     const theme = themes[world] || themes[0];
@@ -390,6 +616,11 @@
           cube(x-.25,.89,z,.39,.045,.38,"#537bb5","#a5deee");
           cube(x+.25,.89,z,.39,.045,.38,"#537bb5","#a5deee");
           break;
+        case 8:
+          cube(x,.55,z,.25,1.1,.27,"#415caa","#7ecbff");
+          cube(x,1.08,z,.52,.14,.5,"#dca14b",gold);
+          star(scene,x,1.46,z,.46,theme.glow);
+          break;
         case 7:
           // Obsidian pillars, capstones and a glowing brazier mark the dungeon.
           cube(x,.13,z,.91,.26,.80,"#312637","#6e4c58");
@@ -409,13 +640,37 @@
     }
   }
 
-  function battle(view,{width,height,world,floor,player,monster,playerLift=0,cpuLift=0,attack,feedback,winner,now=0,motion=true,friend=false,participants,attackPlayerId,attackTargetId,winAge=now}) {
+  function gust(scene,x,y,z,target,age) {
+    for (let i=-1;i<=1;i++) {
+      const front = (age-55*Math.abs(i))/390;
+      for (let j=0;j<10;j++) {
+        const t = front-j*.054;
+        if (t<0 || t>1.15) continue;
+        const px = x+(target-x)*t;
+        const py = y+(1.36-y)*t+i*(.14+.48*t)+.33*Math.sin(t*Math.PI*2+i*.8)+t*t*.83;
+        const pz = z+.48+.20*Math.cos(t*Math.PI*2+i);
+        const thickness = .116-j*.01;
+        scene.cube(px,py,pz,(target-x)*.066,thickness,thickness,i===0 ? "#efffff" : "#79ecff","#ffffff");
+        if (!j) star(scene,px,py,pz,.25,"#fffbc7");
+      }
+    }
+  }
+
+  function battle(view,{width,height,world,floor,player,monster,playerLift=0,cpuLift=0,attack,feedback,winner,now=0,motion=true,friend=false,participants,attackPlayerId,attackTargetId,winAge=now,pet=0,petKind="dragon",riding=false,legendary="",petGuardAge=Infinity,coop=false,windAge=Infinity,returnAge=Infinity}) {
     const group = participants?.length ? participants.slice(0,4) : null;
-    if (!width || !height || (!group && (!player || !monster))) return;
+    if (!width || !height || (!group && (!player || (!monster && world!==8 && world!==7)))) return;
     const scene = makeScene();
     const {cube,text} = scene;
     const dungeon = world===7;
-    const boss = dungeon && !friend && !group;
+    const raid = coop && group;
+    const solo = !group && !friend && !coop && !winner;
+    const away = solo && Number.isFinite(windAge);
+    const gustAge = away && motion ? Math.max(0,windAge) : Infinity;
+    const returning = solo && !away && motion && returnAge>=0 && returnAge<450;
+    const boss = raid || (dungeon && !friend && !group);
+    const celestial = world===8 && !friend;
+    const time = motion ? now/1000 : 0;
+    const mounted = riding && canRide(pet,petKind) && !group;
     const bossDefeated = boss && winner==="player";
     const canFly = avatar => avatar?.kind === "dragon" || avatar?.outfit?.cape === "redCape";
     const flying = group ? group.some(p=>p.won && canFly(p.avatar))
@@ -424,13 +679,16 @@
     const ordinaryScale = group ? Math.min(width/(group.length*spacing+1.4),height/(4.65+.19*(group.length-2)))
       : Math.min(width/(dungeon ? 6.8 : 6.2),height/(dungeon ? 4.75 : 4.45));
     const celebration = flying || bossDefeated;
-    const scale = celebration ? Math.min(ordinaryScale,height/6.25,width/(group ? group.length*spacing+2.9 : 8.8)) : ordinaryScale;
+    let scale = celebration ? Math.min(ordinaryScale,height/6.25,width/(group ? group.length*spacing+2.9 : 8.8)) : ordinaryScale;
+    if (raid) scale = Math.min(width/(group.length*spacing+4.8),height/6.15);
+    else if (mounted || (!group && (legendary || celestial))) scale = Math.min(scale,width/7.85,height/(mounted?5.45:5.1));
     const visibleHalf = Math.max(3.05,width/scale*.49);
     terrain(scene,world,floor,visibleHalf);
-    const spread = Math.min(visibleHalf-.95,width/scale*.24,celebration?2.25:Infinity);
+    const spread = Math.min(visibleHalf-.95,width/scale*.24,celebration || mounted || pet ? 2.25 : Infinity);
     const pScale = .095;
     const playerY = Math.min(12,Math.max(-4,playerLift))/scale;
-    const cpuY = Math.min(12,Math.max(-4,cpuLift))/scale;
+    const drop = returning ? (1-(returnAge/450)**2)*(height/scale+2) : 0;
+    const cpuY = Math.min(12,Math.max(-4,cpuLift))/scale+drop;
     const positions = new Map();
     let localX = -spread;
     const crown = (x,head,z=.08,small=false) => {
@@ -453,9 +711,10 @@
       const baby = avatar.kind==="dragon";
       crown(pose.x,pose.y+headTop(avatar,pScale),pose.z+(baby ? .28 : 0),baby);
     };
+    const raidX = group ? group.length*spacing/2 : 0;
     if (group) {
       for (const [i,participant] of group.entries()) {
-        const x = (i-(group.length-1)/2)*spacing;
+        const x = (i-(group.length-1)/2)*spacing-(raid ? 1.8 : 0);
         positions.set(participant.id,x);
         if (participant.mine) localX = x;
         const avatar = participant.avatar;
@@ -463,23 +722,55 @@
         const lift = participant.active===false ? 0 : participant.mine ? playerY : cpuY;
         if (participant.turn) cube(x,.025,.1,1.65,.05,1.42,"#c6a954",gold);
         else if (participant.active===false) cube(x,.025,.1,1.65,.05,1.42,"#6e7274","#9a9da4");
-        if (participant.won && canFly(avatar)) winningAvatar(avatar,x);
+        if ((participant.won || (raid && winner==="player")) && canFly(avatar)) winningAvatar(avatar,x);
         else {
           addSprite(scene,avatar,x,lift+.05,.1,pScale,.92,false,true);
           addCape(scene,avatar,x,lift+.05,.1,pScale,.92);
           addGear(scene,avatar,x,lift+.05,.1,pScale,.92);
-          if (participant.won) crown(x,headTop(avatar,pScale)+lift+.05,.1,avatar.kind==="dragon");
+          if (participant.won || (raid && winner==="player")) crown(x,headTop(avatar,pScale)+lift+.05,.1,avatar.kind==="dragon");
+        }
+      }
+      if (raid) {
+        const first = scene.boxes.length;
+        if (bossDefeated) defeatedDragon(scene,raidX,0,.1,winAge,motion);
+        else dragon(scene,raidX,cpuY,.1);
+        const pivots = new Set();
+        for (let i=first;i<scene.boxes.length;i++) {
+          const part = scene.boxes[i];
+          part.x=raidX+(part.x-raidX)*1.53;
+          part.y*=1.53;
+          part.z*=1.53;
+          part.w*=1.53;
+          part.h*=1.53;
+          part.d*=1.53;
+          if (part.rotation) pivots.add(part.rotation);
+        }
+        for (const pivot of pivots) {
+          pivot.x=raidX+(pivot.x-raidX)*1.53;
+          pivot.y*=1.53;
+          pivot.z*=1.53;
         }
       }
     } else {
-      if (winner==="player" && canFly(player)) winningAvatar(player,-spread);
-      else {
-        addSprite(scene,player,-spread,playerY,.1,pScale,.92,false,true);
-        addCape(scene,player,-spread,playerY,.1,pScale,.92);
-        addGear(scene,player,-spread,playerY,.1,pScale,.92);
-        if (winner==="player") crown(-spread,headTop(player,pScale)+playerY,.1);
-      }
-      if (winner==="cpu" && boss) {
+      const won = winner==="player";
+      const fly = won && canFly(player) && !mounted;
+      const pose = (fly || (won && mounted)) ? flightPose(-spread) : {x:-spread,y:playerY,z:.1};
+      const head = adventurer(scene,player,pose.x,pose.y,pose.z,pScale,.92,{
+        pet,petKind,riding:mounted,legendary,time,guard:petGuardAge,fly,windAge:gustAge,windTarget:spread
+      });
+      if (won && legendary!=="crown") crown(pose.x,head,pose.z+(mounted ? -.42 : player.kind==="dragon" ? .28 : 0),player.kind==="dragon");
+      if (away) {
+        if (gustAge<650) {
+          const t = Math.max(0,(gustAge-120)/530);
+          const x = spread+t*t*(visibleHalf+2);
+          const y = cpuY+t*(height/scale+1.5);
+          const first = scene.boxes.length;
+          if (boss) dragon(scene,x,y,.1);
+          else if (celestial) guardian(scene,x,y,.1,time);
+          else addSprite(scene,monster,x,y,.1,pScale,.61,true);
+          rotateBoxes(scene,first,rotation(x,y+1.13,.1,0,-t*Math.PI*2));
+        }
+      } else if (winner==="cpu" && boss) {
         const pose = flightPose(spread);
         dragon(scene,pose.x,pose.y,pose.z,pose.flap);
         crown(pose.x,pose.y+2.07,pose.z+.55,true);
@@ -490,15 +781,16 @@
         addGear(scene,monster,spread,cpuY,.1,pScale,.92);
       } else if (bossDefeated) defeatedDragon(scene,spread,0,.1,winAge,motion);
       else if (boss) dragon(scene,spread,cpuY,.1);
+      else if (celestial) guardian(scene,spread,cpuY,.1,time);
       else addSprite(scene,monster,spread,cpuY,.1,pScale,.61,true);
-      if (winner==="cpu" && !boss && !canFly(monster)) crown(spread,headTop(monster,pScale)+cpuY,.1);
+      if (winner==="cpu" && !boss && !canFly(monster)) crown(spread,(celestial ? 2.58 : headTop(monster,pScale))+cpuY,.1);
     }
-    const age = attack ? now-attack.time : Infinity;
+    const age = attack && !away ? now-attack.time : Infinity;
     const special = boss && attack?.boss && attack.who==="cpu";
     const flight = special ? 310 : 232;
     const impact = special ? 245 : 153;
-    const from = group ? positions.get(attackPlayerId) : attack?.who==="player" ? -spread : spread;
-    const to = group ? positions.get(attackTargetId) : -from;
+    const from = raid && attack?.who==="cpu" ? raidX : group ? positions.get(attackPlayerId) : attack?.who==="player" ? -spread : spread;
+    const to = raid && attack?.who==="player" ? raidX : group ? positions.get(attackTargetId) : -from;
     if (age>=0 && age<flight+impact && Number.isFinite(from) && Number.isFinite(to)) {
       if (age<flight) {
         const t = motion ? age/flight : .65;
@@ -540,10 +832,11 @@
         cube(localX+Math.cos(a)*r,y,.48+(i%2)*.23,.09,.11,.09,colors[i%2]);
       }
     }
-    view.render({boxes:scene.boxes,billboards:scene.billboards,target:[0,celebration?1.6:1.03,0],scale});
+    const center = raid ? 1.75 : mounted && celebration ? 2.04 : celebration || mounted ? 1.6 : legendary || celestial ? 1.26 : 1.03;
+    view.render({boxes:scene.boxes,billboards:scene.billboards,target:[0,center,0],scale});
   }
 
-  function jump(view,{width,height,floor,world,player,tiles,avatarX,avatarY=0,jumping=false,friend}) {
+  function jump(view,{width,height,floor,world,player,tiles,avatarX,avatarY=0,jumping=false,friend,pet=0,petKind="dragon",riding=false,legendary="",now=0,motion=true,petGuardAge=Infinity}) {
     if (!width || !height || !player || !tiles.length) return;
     const scene = makeScene();
     const {cube,text} = scene;
@@ -553,7 +846,10 @@
     const bodyScale = spriteHeight/player.height;
     const depth = Math.min(62,Math.max(22,height*.32));
     const thickness = Math.min(33,Math.max(13,height*.14));
-    const step = Math.abs(tiles[1]?.x-tiles[0].x)||width*.22;
+    const spacing = Math.abs(tiles[1]?.x-tiles[0].x)||width*.22;
+    const chest = tiles.findIndex(tile=>tile.treasure);
+    const step = chest>1 ? Math.min(spacing,width*.60/(chest-.45)) : spacing;
+    const along = tile => (tile.x-anchor)*step/spacing;
     const tileWidth = Math.min(step*.8,150,height*1.01);
     const fontSize = Math.min(17,Math.max(10,height*.115));
     const anchor = Number.isFinite(avatarX) ? avatarX : (tiles.find(tile=>tile.current)?.x || width*.5);
@@ -562,10 +858,18 @@
     let activeWord;
     for (let i=0;i<tiles.length;i++) {
       const tile = tiles[i];
-      const x = tile.x-anchor;
+      const x = along(tile);
       if (Math.abs(x)>Math.max(width*1.1,step*3)) continue;
       cube(x,-thickness/2,0,tileWidth,thickness,depth,tile.typed?"#347a72":floor[0],tile.current?gold:floor[1]);
-      cube(x,-2,0,tileWidth,4,depth+2,tile.current?"#c6a954":floor[1],tile.current?gold:floor[2]);
+      if (tile.treasure) {
+        cube(x,-2,0,tileWidth,4,depth+2,"#e99621","#ffe270");
+        const u=Math.min(tileWidth*.135,depth*.26);
+        const px=x+tileWidth*.32, pz=-depth*.25;
+        cube(px,u*.5,pz,1.52*u,u,u,"#af532c","#ffac31");
+        cube(px,u*.85,pz,1.58*u,.22*u,u*1.08,"#ffd640",gold);
+        cube(px,u*.66,pz+u*.55,u*.38,u*.48,u*.16,"#fff4a6");
+        star(scene,px,u*(1.65+.19*Math.sin(motion?now*.006:0)),pz,u*.83,"#fffa8c");
+      } else cube(x,-2,0,tileWidth,4,depth+2,tile.current?"#c6a954":floor[1],tile.current?gold:floor[2]);
       cube(x,-thickness-3,0,tileWidth*.76,6,depth*.73,floor[4],floor[3]);
       cube(x-tileWidth*.17,-thickness-7,-depth*.12,tileWidth*.19,7,depth*.24,floor[3]);
       cube(x+tileWidth*.23,-thickness*.56,depth/2+.25,tileWidth*.11,3,1,theme.accent);
@@ -588,7 +892,7 @@
     const friendTile = friend?.avatar?.colors?.length && friend.avatar.height>0 &&
       Number.isInteger(friend.offset) && currentIndex >= 0
       ? tiles[currentIndex+friend.offset] : undefined;
-    const friendX = friendTile ? friendTile.x-anchor : Infinity;
+    const friendX = friendTile ? along(friendTile) : Infinity;
     const showFriend = friendTile && Math.abs(friendX)<=width*.65+tileWidth*.35;
     const sharedIsland = showFriend && friend.offset===0 && Math.abs(friendX)<tileWidth*.25;
     const sharedScale = sharedIsland ? .9 : 1;
@@ -596,9 +900,10 @@
     const playerZ = sharedIsland ? depth*.15 : 0;
     const playerScale = bodyScale*sharedScale;
     const playerDepth = spriteHeight*.44*sharedScale;
-    addSprite(scene,player,playerX,lift,playerZ,playerScale,playerDepth,false,true,forwardArms);
-    addCape(scene,player,playerX,lift,playerZ,playerScale,playerDepth,forwardArms);
-    addGear(scene,player,playerX,lift,playerZ,playerScale,playerDepth);
+    const factor = riding && canRide(pet,petKind) ? .67 : 1;
+    adventurer(scene,player,playerX,lift,playerZ,playerScale*factor,playerDepth*factor,{
+      pet,petKind,riding,legendary,time:motion ? now/1000 : 0,arms:forwardArms,guard:petGuardAge
+    });
     if (showFriend) {
       const other = friend.avatar;
       const x = friendX+(sharedIsland ? tileWidth*.20 : 0);
@@ -610,7 +915,7 @@
       addCape(scene,other,x,height,z,scale,playerDepth,arms);
       addGear(scene,other,x,height,z,scale,playerDepth);
     }
-    view.render({boxes:scene.boxes,billboards:scene.billboards,target:[0,spriteHeight*.33,0],scale:1});
+    view.render({boxes:scene.boxes,billboards:scene.billboards,target:[chest>1 ? width*.17 : 0,spriteHeight*.33,0],scale:1});
   }
 
   function avatar(view,{width,height,colors,backColors,leftColors,rightColors,extraFaces,outlineFree=false,outfit}) {
@@ -659,5 +964,36 @@
     view.render({boxes:scene.boxes,billboards:scene.billboards,target:[0,1.32,0],scale});
   }
 
-  window.VoxelScenes = {battle,jump,avatar,levelUp};
+  function companion(view,{width=view.canvas?.clientWidth,height=view.canvas?.clientHeight,now=0,pet=0,petKind="dragon",player,riding=false,legendary="",motion=true,yaw}) {
+    if (!width || !height || !player) return;
+    if (Number.isFinite(yaw)) view.yaw=yaw;
+    const scene=makeScene();
+    const mounted = riding && canRide(pet,petKind);
+    const paired = pet && !mounted;
+    adventurer(scene,player,paired ? -.64 : 0,0,0,.095,.92,{
+      pet,petKind,riding,legendary,time:motion ? now/1000 : 0
+    });
+    const w = mounted ? 5.1 : paired && legendary ? 5.35 : paired || legendary ? 4.4 : 3.2;
+    const h = mounted ? 5.1 : paired ? 4.12 : legendary ? 3.85 : 3.3;
+    view.render({boxes:scene.boxes,target:[0,mounted ? 1.92 : legendary ? 1.28 : 1.07,0],scale:Math.min(width/w,height/h)});
+  }
+
+  function specimen(view,{width=view.canvas?.clientWidth,height=view.canvas?.clientHeight,now=0,world=0,monster,motion=true,yaw}) {
+    if (!width || !height) return;
+    const scene=makeScene();
+    if (Number.isFinite(yaw)) view.yaw=yaw;
+    const time=motion ? now/1000 : 0;
+    const y=.08*Math.sin(time*2.6);
+    if (world===7) dragon(scene,0,y,0,motion ? -.24+.42*Math.sin(time*5) : undefined);
+    else if (world===8) guardian(scene,0,y,0,time);
+    else {
+      const model=monster || (typeof voxelMonsters!=="undefined" && voxelMonsters[worlds[world].sprite]);
+      if (!model) return;
+      addSprite(scene,model,0,y,0,.11,.82,true);
+    }
+    const extent=world===7 ? 3.86 : world===8 ? 3.43 : 2.94;
+    view.render({boxes:scene.boxes,target:[0,world>=7 ? 1.26 : 1.16,0],scale:Math.min(width,height)/extent});
+  }
+
+  window.VoxelScenes = {battle,jump,avatar,levelUp,companion,specimen};
 })();

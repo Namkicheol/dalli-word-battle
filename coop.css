@@ -1,0 +1,50 @@
+#battleFriendInvite,#coopInvite{
+  width:calc(50% - 5px);
+  padding-inline:4px;
+  vertical-align:top;
+  font-size:clamp(.83rem,3.4vw,1rem);
+  word-break:keep-all;
+}
+#coopInvite{
+  margin-left:10px;
+  --button:#ffbe61;
+  color:#3c250e;
+}
+#coopRules{
+  font-size:.88rem;
+  line-height:1.55;
+  color:#ffdea0;
+  word-break:keep-all;
+}
+#coopHud{
+  position:absolute;
+  top:5px;
+  left:5px;
+  z-index:2;
+  display:grid;
+  grid-template-columns:auto auto;
+  gap:4px 10px;
+  padding:5px 8px;
+  background:#201525ee;
+  border:2px solid #e79976;
+  color:white;
+  font-size:clamp(.72rem,2.8vw,.95rem);
+  font-weight:800;
+  pointer-events:none;
+}
+#coopLives{color:#ffa8a8}
+#coopBar{
+  grid-column:1/-1;
+  width:100%;
+  height:8px;
+  border:0;
+  background:#54364b;
+  accent-color:#ff694f;
+}
+#coopBar::-webkit-progress-bar{background:#54364b}
+#coopBar::-webkit-progress-value{background:#ff694f;transition:width .24s}
+#coopBar::-moz-progress-bar{background:#ff694f}
+#coopPass{color:#ffcfb9}
+#tools:has(#coopPass:not([hidden])){gap:4px}
+#tools:has(#coopPass:not([hidden])) button{padding-inline:6px;font-size:clamp(.75rem,3.2vw,.94rem)}
+.keyboard-open #coopHud{padding:2px 5px;gap:2px 6px;font-size:.7rem}

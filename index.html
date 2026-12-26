@@ -441,6 +441,9 @@ html.jump-keyboard-open .shell{
   .jump-keyboard-open .jump-sky + div{align-self:center;min-width:0}
 }
 </style>
+<link rel="stylesheet" href="adventure.css?v=20261226">
+<link rel="stylesheet" href="house.css?v=20261226">
+<link rel="stylesheet" href="coop.css?v=20261226">
 </head>
 <body>
 <div class="wrap">
@@ -452,9 +455,9 @@ html.jump-keyboard-open .shell{
       <span>끝말잇기</span>
     </div>
     <div class="progress-hud">
-      <div id="levelBadge" class="level-flame" role="img" aria-label="레벨 1" title="레벨 1">
+      <button type="button" id="levelBadge" class="level-flame" aria-haspopup="dialog" aria-label="레벨 1" title="레벨 1">
         <img src="level-flame.png" alt="" aria-hidden="true"><b id="levelNumber">1</b>
-      </div>
+      </button>
       <button id="gemShopButton" class="gem-wallet" type="button" aria-haspopup="dialog" aria-label="아이템 상점, 보석 0개">
         <span class="gem-stone" aria-hidden="true"></span>
         <span id="gemCount">0</span>
@@ -478,7 +481,7 @@ html.jump-keyboard-open .shell{
       <canvas id="terrain" width="320" height="112" aria-hidden="true"></canvas>
       <div id="hero">
         <h1 id="heroTitle">끝말잇기</h1>
-        <p class="hero-copy" id="battleHeroCopy" hidden>단어를 이어 컴퓨터와 겨뤄 봐!</p>
+        <p class="hero-copy" id="battleHeroCopy" hidden>단어를 이어 컴퓨터와 겨뤄 보세요!</p>
       </div>
       <div id="duel" class="duel" hidden>
         <canvas id="fighters" width="320" height="128" aria-hidden="true"></canvas>
@@ -492,9 +495,16 @@ html.jump-keyboard-open .shell{
     <section id="gamePicker" class="panel" aria-labelledby="gamePickerTitle">
       <h2 id="gamePickerTitle">게임 종류 선택</h2>
       <div class="game-modes">
-        <button id="battleMode" class="pixel" type="button">끝말잇기 배틀</button>
-        <button id="jumpMode" class="pixel jump-mode" type="button">끝말잇기 점프 월드</button>
+        <button id="battleMode" class="pixel" type="button">끝말잇기 배틀<small id="battleGoal"></small></button>
+        <button id="jumpMode" class="pixel jump-mode" type="button">끝말잇기 점프 월드<small id="jumpGoal"></small></button>
       </div>
+      <nav class="adventure-links" aria-label="나의 모험">
+        <button id="myPets" type="button"><canvas width="20" height="18" aria-hidden="true"></canvas>펫 키우기</button>
+        <button id="myHouse" type="button"><canvas width="20" height="18" aria-hidden="true"></canvas>나만의 집</button>
+        <button id="myBook" type="button"><canvas width="20" height="18" aria-hidden="true"></canvas>몬스터 도감</button>
+        <button id="myLegend" type="button"><canvas width="20" height="18" aria-hidden="true"></canvas>전설 장비</button>
+      </nav>
+      <div class="adventure-footer"><span id="collectionSummary"></span><button type="button" id="travelSave" class="flat">기록 옮기기</button></div>
     </section>
     <section id="jumpMenu" class="panel" aria-labelledby="jumpTitle" hidden>
       <div class="jump-header">
@@ -553,13 +563,13 @@ html.jump-keyboard-open .shell{
       </div>
       <p class="hint" id="worldProgress"></p>
       <label id="battleBackgroundControl" class="world-select" hidden>배경 선택 <select id="battleBackgroundSelect"></select></label>
-      <p class="hint" id="rulesKo">앞 단어의 마지막 글자로 시작하는 두 글자 이상의 명사를 써. 두음법칙으로도 이을 수 있어. 예를 들면 요리 → 이불! 같은 단어는 한 번만 쓸 수 있고, 판을 시작하는 첫 단어로는 한방 단어를 쓸 수 없어.</p>
-      <p class="hint" id="rulesEn" hidden>영어 단어의 마지막 알파벳으로 이어 봐. 예: <span lang="en">apple → elephant</span>. 두 글자 이상의 명사를 쓰고, 같은 단어는 한 번만 쓸 수 있어.</p>
-      <p class="hint rotate-hint">아이패드를 가로로 돌리면 키보드를 쓰면서도 캐릭터를 볼 수 있어.</p>
+      <p class="hint" id="rulesKo">앞 단어의 마지막 글자로 시작하는 두 글자 이상의 명사를 써 주세요. 두음법칙으로도 이을 수 있어요. 예를 들면 요리 → 이불! 같은 단어는 한 번만 쓸 수 있어요. 첫 단어로는 한방 단어를 쓸 수 없어요.</p>
+      <p class="hint" id="rulesEn" hidden>영어 단어의 마지막 알파벳으로 이어 보세요. 예: <span lang="en">apple → elephant</span>. 두 글자 이상의 명사를 쓰고, 같은 단어는 한 번만 쓸 수 있어요.</p>
+      <p class="hint rotate-hint">아이패드를 가로로 돌리면 키보드를 쓰면서도 캐릭터를 볼 수 있어요.</p>
       <p class="source">단어 출처 <a href="https://kdict.korean.go.kr/standard/main/main.do" target="_blank" rel="noopener">국립국어원 표준국어대사전</a>의 일반 명사 표제어 · <a href="https://github.com/minsuho/-DB/tree/c9922df7fa136037e7c1073ca9a412f2b7f200e8" target="_blank" rel="noopener">데이터 사본</a>에서 한글 두 글자 이상을 추출 · <a href="https://creativecommons.org/licenses/by-sa/2.0/kr/" target="_blank" rel="noopener">CC BY-SA 2.0 KR</a> · 게임 추가 명사 포함 · 드래곤 희귀 명사 <a href="https://ko.wikipedia.org/wiki/분류:나트륨_화합물" target="_blank" rel="noopener">실제 화합물명</a> 및 사전의 일부 북한어 표제어</p>
       <details class="source" id="sourceEn" hidden>
         <summary>영어 단어 출처 · English Speller Database</summary>
-        <p><a href="https://github.com/en-wl/wordlist-diff/tree/rel-2026.02.25" target="_blank" rel="noopener">ESDB / SCOWL 2026.02.25</a>의 품사 정보에서 소문자 두 글자 이상의 명사를 사용.</p>
+        <p><a href="https://github.com/en-wl/wordlist-diff/tree/rel-2026.02.25" target="_blank" rel="noopener">ESDB / SCOWL 2026.02.25</a>의 품사 정보에서 소문자 두 글자 이상의 명사를 사용해요.</p>
         <pre>Copyright 2000-2026 by Kevin Atkinson
 
 Permission to use, copy, modify, distribute, and sell any part of SCOWLv2, or
@@ -675,7 +685,7 @@ WordNet was used to help with the initial POS assignment:
         <button id="keyboardDone" class="flat" type="button">키보드 닫기</button>
       </div>
       <div id="play">
-        <label for="word" id="prompt">첫 단어를 써 봐</label>
+        <label for="word" id="prompt">첫 단어를 써 보세요</label>
         <form id="turn">
           <input id="word" type="text" spellcheck="false" autocomplete="off" autocapitalize="none" maxlength="20" placeholder="예: 사과" enterkeyhint="send" aria-describedby="status">
           <button id="submit" class="pixel">잇기</button>
@@ -685,6 +695,7 @@ WordNet was used to help with the initial POS assignment:
       <div class="actions" id="tools">
         <button id="hint" class="flat" type="button">힌트</button>
         <button id="voice" class="flat" type="button">🎙 말하기</button>
+        <button id="windSkill" class="flat" type="button" aria-pressed="false" hidden>날개 바람</button>
         <button id="swordSkill" class="flat sword-skill" type="button" aria-haspopup="dialog" hidden>⚔ 검 기술</button>
         <button id="armorSkill" class="flat" type="button" hidden>갑옷 · 한방 힌트</button>
         <button id="giveUp" class="flat" type="button">그만하기</button>
@@ -695,6 +706,7 @@ WordNet was used to help with the initial POS assignment:
         <p id="summary"></p>
         <p id="gemReward" hidden></p>
         <p id="worldUnlock" hidden></p>
+        <button type="button" id="enterPortal" class="pixel" hidden>별빛 포털 들어가기</button>
         <button id="again" class="pixel" type="button">다시 하기</button>
       </div>
       <ol id="log" class="log" aria-label="지금까지 나온 단어"></ol>
@@ -745,7 +757,7 @@ WordNet was used to help with the initial POS assignment:
         </div>
       </div>
       <div>
-        <p id="avatarHelp">방향과 색을 고르고 칸을 누르거나 쓸어 그려 봐. 키보드로도 색칠할 수 있어.</p>
+        <p id="avatarHelp">방향과 색을 고르고 칸을 누르거나 쓸어 그려 보세요. 키보드로도 색칠할 수 있어요.</p>
         <div id="avatarPalette" class="avatar-palette" role="group" aria-label="색상 팔레트"></div>
         <div class="avatar-actions">
           <button id="clothingOpen" class="flat clothing-open" type="button" aria-haspopup="dialog"><span class="shirt-symbol" aria-hidden="true"></span>의상샵</button>
@@ -798,7 +810,7 @@ WordNet was used to help with the initial POS assignment:
     </div>
     <p class="shop-balance">보석 <span id="clothingBalance">0</span>개</p>
     <ul id="clothingList" class="clothing-list"></ul>
-    <p id="clothingStatus" role="status">한 번 구매하면 계속 입을 수 있어.</p>
+    <p id="clothingStatus" role="status">한 번 구매하면 계속 입을 수 있어요.</p>
   </dialog>
   <dialog id="shop" class="shop-dialog" aria-labelledby="shopTitle">
     <div class="shop-heading">
@@ -806,7 +818,7 @@ WordNet was used to help with the initial POS assignment:
       <button id="closeShop" class="flat" type="button">닫기</button>
     </div>
     <p class="shop-balance">보석 <span id="shopGems">0</span>개</p>
-    <p id="battleShopHelp" class="source">강화하면 최대 3회 쓸 수 있어. 남은 횟수는 다음 판에도 사용할 수 있어.</p>
+    <p id="battleShopHelp" class="source">강화하면 최대 3회 쓸 수 있어요. 남은 횟수는 다음 판에도 사용할 수 있어요.</p>
     <h3 id="battleShopLabel" class="shop-category" hidden>끝말잇기 배틀</h3>
     <ul id="battleShopItems" class="shop-items">
       <li class="shop-item">
@@ -847,7 +859,7 @@ WordNet was used to help with the initial POS assignment:
       <h2 id="cutTitle">검으로 단어 자르기</h2>
       <button id="cancelCut" class="flat" type="button">취소</button>
     </div>
-    <p><span id="cutWord" class="cut-word"></span>의 어느 쪽으로 이을까?</p>
+    <p><span id="cutWord" class="cut-word"></span>의 어느 쪽으로 이을까요?</p>
     <div class="cut-options">
       <button class="pixel" type="button" data-cut="0"><strong></strong><small></small></button>
       <button class="pixel" type="button" data-cut="1"><strong></strong><small></small></button>
@@ -12648,7 +12660,7 @@ zookeeper zookeepers zoologist zoologists zoology zoom zooms zoophyte zoophytes 
 지릅 진수렁 쪽머리아픔 찌그렁 차이쨔 처마기슭 체것 층사귐 치마기슭 치미는아픔 친켠 콤뮨 턱슭 털갗 토니쿰 특수적인것 파늄 푸슭 프리머티니즘 한데부엌 허리아픔 헤도니즘 혈관성머리아픔 호쁘
 </script>
 <script src="voxel3d.js?v=20261220-outfits"></script>
-<script src="voxel-scenes.js?v=20261222-levelup"></script>
+<script src="voxel-scenes.js?v=20261226-adventure"></script>
 <script>
 const koreanGameWords = [
   "돈육","돈가스","돈지갑","돈다발","돈주머니",
@@ -12657,6 +12669,7 @@ const koreanGameWords = [
 ];
 const koreanPlayerWords = ["과산화나트륨","질산나트륨","산화나트륨"];
 const koreanFamiliar = new Set(`
+쇠고기 쇠사슬 쇠망치 쇠숟가락 쇠뿔 쇠막대기 컵라면 컵케이크 튼살 늪지대 늪가
 사과 징검다리 과자 과일 과학 과녁 과수원 자전거 자두 자석 자물쇠 자라 자원 자유 자수 자장가 일기 일기장 일요일 일기예보
 거미 거울 거리 거북이 거북선 거위 미소 미로 미역 미술 미술관 미나리 소나무 소방차 소풍 소금 소리 소원 소라 소나기
 무지개 무당벌레 무화과 무용 무릎 무대 무게 개나리 개구리 개미 개미집 개발 개울 개울가 개구쟁이
@@ -12794,6 +12807,8 @@ const initialChanges = {
 };
 const levels = {easy:"약", normal:"중", hard:"강"};
 const baseChallenge = {easy:0, normal:1, hard:2};
+const dungeonStage = 7;
+const portalStage = 8;
 const worlds = [
   {wins:0,name:"초록 숲",monster:"블록 몬스터",sprite:"cpu",floor:["#6b4629","#689c40","#b3d567","#906140","#543923"]},
   {wins:3,name:"수정 동굴",monster:"수정 박쥐",sprite:"bat",floor:["#392e5a","#705d9a","#b6a3ed","#544778","#2e244b"]},
@@ -12802,18 +12817,57 @@ const worlds = [
   {wins:12,name:"황금 모래 사막",monster:"모래 전갈",sprite:"scorpion",floor:["#825043","#d39153","#fbce7d","#b66e46","#603c38"]},
   {wins:15,name:"깊은 바다",monster:"빛나는 해파리",sprite:"jelly",floor:["#154447","#246966","#61c6b2","#347f7d","#10393e"]},
   {wins:18,name:"달 기지",monster:"달 탐사 로봇",sprite:"robot",floor:["#40385f","#716792","#ccc3e5","#8e83b1","#312947"]},
-  {wins:21,name:"어둠 던전",monster:"최종 보스 드래곤",sprite:"dragon",boss:true,floor:["#302936","#574050","#e58a62","#483344","#201923"]}
+  {wins:21,name:"어둠 던전",monster:"최종 보스 드래곤",sprite:"dragon",boss:true,floor:["#302936","#574050","#e58a62","#483344","#201923"]},
+  {name:"별빛 신전",monster:"별빛 수호자",sprite:"guardian",floor:["#304778","#5b86b1","#91fff6","#c49be5","#222d55"]}
 ];
 const dragonSpellLimits = {easy:1,normal:2,hard:3};
 const dragonSpellIntervals = {easy:3,normal:2,hard:1};
 
-function worldIndex(wins) {
-  return worlds.findLastIndex(world => wins >= world.wins);
+function worldIndex(wins, defeated = wallet.defeated) {
+  return defeated.includes(dungeonStage) ? portalStage :
+    worlds.findLastIndex(world => wins >= world.wins);
 }
 const jumpStagePoints = 50;
 
-function jumpWorldIndex(score) {
-  return Math.min(worlds.length-1,Math.floor(score/jumpStagePoints));
+function jumpWorldIndex(score, defeated = wallet.defeated) {
+  const limit = defeated.includes(dungeonStage) ? portalStage : dungeonStage;
+  return Math.min(limit,Math.floor(score/jumpStagePoints));
+}
+
+function stageGoal(index, jump, progress, defeated = wallet.defeated) {
+  if (index === portalStage) {
+    if (!jump) return "던전 드래곤 격파";
+    if (!defeated.includes(dungeonStage)) return (progress>=400?"던전 드래곤 격파":"드래곤 격파 + 400점");
+  }
+  return jump ? Math.max(0,index*jumpStagePoints-progress)+"점" : Math.max(0,worlds[index].wins-progress)+"승";
+}
+
+const petTypes = {
+  cat:{name:"치즈 고양이",goal:"바로 데려올 수 있어요!",available:()=>true},
+  fox:{name:"북극여우",goal:"점프 최고 50점",available:w=>w.jumpBest>=50},
+  griffin:{name:"그리핀",goal:"몬스터 3종 격파",flying:true,available:w=>w.defeated.length>=3},
+  dragon:{name:"드래곤",goal:"던전 드래곤 격파 시 무작위 보상",flying:true,available:w=>Object.hasOwn(w.pets??{},"dragon")}
+};
+const legends = {
+  sky:{level:10,name:"하늘 날개"},
+  crown:{level:20,name:"별빛 왕관"},
+  sun:{level:30,name:"태양 날개"}
+};
+const petThresholds = [0,3,12,30];
+const petStage = xp => petThresholds.filter(n=>xp>=n).length;
+function companionData(w=wallet) {
+  const kind = w.activePet;
+  const pet = petStage(w.pets[kind]);
+  return {pet,petKind:kind,legendary:w.legendary,riding:!!(w.riding && pet===4 && petTypes[kind]?.flying)};
+}
+function growPet(w,amount) {
+  const kind = w.activePet;
+  if (!kind) return "";
+  const prev = petStage(w.pets[kind]);
+  w.pets[kind] = Math.min(30,w.pets[kind]+amount);
+  const next = petStage(w.pets[kind]);
+  if (next === prev) return "";
+  return petTypes[kind].name+["",""," 부화! 날개 바람 준비 완료!"," 한 뼘 성장!"," 다 자랐어요!"][next];
 }
 
 function validBackground(value, unlocked) {
@@ -12860,9 +12914,11 @@ function gemAmount(value) {
 
 function readWallet() {
   try {
-    const legacy = gemAmount(Number(localStorage.getItem(legacyGemKey)));
-    const saved = JSON.parse(localStorage.getItem(walletKey));
-    if (!saved) return {gems:legacy, legacy, gear:{}, tiers:{}, battleUses:{}, wins:0, ownedShoes:[], ownedClothes:[], shoeTiers:{}, shoeUses:{}, jumpShoe:0,jumpBest:0,battleBackground:null,jumpBackground:null};
+    return normalizeWallet(JSON.parse(localStorage.getItem(walletKey)) || {},gemAmount(Number(localStorage.getItem(legacyGemKey))));
+  } catch { return null; }
+}
+
+function normalizeWallet(saved,legacy=0) {
     const recorded = gemAmount(saved.legacy);
     const gear = {};
     const tiers = {};
@@ -12891,16 +12947,24 @@ function readWallet() {
     const jumpShoe = ownedShoes.includes(saved.jumpShoe) ? saved.jumpShoe : 0;
     const wins = gemAmount(saved.wins);
     const jumpBest = gemAmount(saved.jumpBest);
-    const battleBackground = validBackground(saved.battleBackground,worldIndex(wins));
-    const jumpBackground = validBackground(saved.jumpBackground,jumpWorldIndex(jumpBest));
-    return {gems:gemAmount(saved.gems) + Math.max(0, legacy-recorded), legacy:Math.max(legacy,recorded),
-      gear, tiers, battleUses, wins, ownedShoes, ownedClothes, shoeTiers, shoeUses, jumpShoe,jumpBest,battleBackground,jumpBackground};
-  } catch {
-    return null;
-  }
+    const defeated = worlds.flatMap((_,i)=>Array.isArray(saved.defeated) && saved.defeated.includes(i) &&
+      (i!==dungeonStage || wins>worlds[dungeonStage].wins) ? [i] : []);
+    const battleBackground = validBackground(saved.battleBackground,worldIndex(wins,defeated));
+    const jumpBackground = validBackground(saved.jumpBackground,jumpWorldIndex(jumpBest,defeated));
+    const pets = {};
+    for (const [kind,type] of Object.entries(petTypes)) {
+      if ((defeated.includes(dungeonStage) || type.available({defeated,jumpBest})) && Number.isInteger(saved.pets?.[kind])) {
+        pets[kind] = Math.max(type.flying?0:3,Math.min(30,saved.pets[kind]));
+      }
+    }
+    const activePet = Object.hasOwn(pets,saved.activePet) ? saved.activePet : "";
+    const legendary = playerLevel(wins) >= legends[saved.legendary]?.level ? saved.legendary : "";
+    return {gems:gemAmount(saved.gems) + Math.max(0, legacy-recorded), legacy, gear, tiers, battleUses, wins, ownedShoes, ownedClothes, shoeTiers, shoeUses, jumpShoe,jumpBest,battleBackground,jumpBackground,
+      defeated,pets,activePet,legendary,riding:Boolean(saved.riding),
+      house:window.House ? House.normalize(saved.house) : saved.house};
 }
 
-let wallet = readWallet() ?? {gems:0, legacy:0, gear:{}, tiers:{}, battleUses:{}, wins:0, ownedShoes:[], ownedClothes:[], shoeTiers:{}, shoeUses:{}, jumpShoe:0,jumpBest:0,battleBackground:null,jumpBackground:null};
+let wallet = readWallet() ?? normalizeWallet({});
 let round;
 let mapMode = "battle";
 let levelUpView, levelUpFrame, levelUpDelay, levelUpHideTimer, levelBadgeTimer;
@@ -12915,7 +12979,7 @@ function showPlayerLevel() {
   number.textContent = level;
   number.style.fontSize = String(level).length>3 ? ".72rem" : "";
   const badge = $("levelBadge");
-  badge.setAttribute("aria-label","레벨 "+level);
+  badge.setAttribute("aria-label","레벨 "+level+" · 승수와 전설 장비 보기");
   badge.title = "레벨 "+level+" · 누적 "+wallet.wins+"승 · 다음 레벨까지 "+(3-wallet.wins%3)+"승";
 }
 
@@ -12967,7 +13031,12 @@ function showWallet() {
   const stage = worldIndex(wallet.wins);
   const next = worlds[stage+1];
   $("worldProgress").textContent = worlds[stage].name + " · 누적 " + wallet.wins + "승" +
-    (next ? " · " + (next.wins-wallet.wins) + "승 더 하면 " + next.name : "");
+    (next ? " · " + stageGoal(stage+1,false,wallet.wins) + " 후 " + next.name : "");
+  $("battleGoal").textContent = next ? next.name+"까지 "+stageGoal(stage+1,false,wallet.wins) : "별빛 신전 해금!";
+  const jumpStage = jumpWorldIndex(wallet.jumpBest);
+  $("jumpGoal").textContent = jumpStage < portalStage ? worlds[jumpStage+1].name+"까지 "+stageGoal(jumpStage+1,true,wallet.jumpBest) : "최고 "+wallet.jumpBest+"점";
+  $("collectionSummary").textContent = "펫 "+Object.keys(wallet.pets).length+"/4 · 도감 "+wallet.defeated.length+"/"+worlds.length;
+  window.Adventure?.refresh();
   const formatted = wallet.gems.toLocaleString("ko-KR");
   $("gemCount").textContent = $("shopGems").textContent = formatted;
   const allItems = !$("gamePicker").hidden;
@@ -13026,6 +13095,7 @@ function showWallet() {
   showGearRemaining();
   drawJumpAvatar();
   showBackgroundOptions();
+  if (jumpRun && !jumpRun.jumping) showJumpTrack();
   renderShopIcons();
   renderClothingShop();
 }
@@ -13059,14 +13129,41 @@ function changeWallet(change) {
 function recordWin(amount) {
   const match = round;
   changeWallet(current => {
-    const before = worldIndex(current.wins);
+    const before = worldIndex(current.wins,current.defeated);
     current.gems += amount;
     current.wins += 1;
-    const after = worldIndex(current.wins);
-    if (round === match && after > before) {
-      const bonus = worlds[after].boss ? " · 최종 보스 드래곤 등장!" : " · 지도에서 다시 갈 수 있어!";
-      $("worldUnlock").textContent = "새 스테이지 해금 · " + worlds[after].name + bonus;
-      $("worldUnlock").hidden = false;
+    const messages = [];
+    const growth = growPet(current,3);
+    if (growth) messages.push(growth);
+    if (!current.defeated.includes(match.background)) {
+      current.defeated.push(match.background);
+      messages.push("도감 등록 · "+worlds[match.background].monster);
+      if (current.defeated.length === 3 && match.background!==dungeonStage && !Object.hasOwn(current.pets,"griffin")) messages.push("펫 키우기에서 그리핀 알을 받아 보세요!");
+    }
+    if (match.background === dungeonStage) {
+      const choices=Object.keys(petTypes).filter(id=>!Object.hasOwn(current.pets,id));
+      if (choices.length) {
+        const id=choices[Math.floor(Math.random()*choices.length)];
+        const pet=petTypes[id];
+        current.pets[id]=pet.flying ? 0 : 3;
+        current.activePet=id;
+        current.riding=false;
+        messages.push("새 펫 · "+pet.name+(pet.flying ? " 알! 점프 3번이나 배틀 1승으로 부화시켜 보세요." : "! 다음 배틀에서 한방 단어를 막아 줘요."));
+      } else {
+        current.gems+=5;
+        messages.push("펫을 모두 모으셨어요! 보너스 보석 +5개");
+      }
+    }
+    const after = worldIndex(current.wins,current.defeated);
+    if (current.defeated.length===3 && !Object.hasOwn(current.pets,"griffin") && match.background===dungeonStage && before<portalStage) messages.push("그리핀 알도 펫 키우기에서 받을 수 있어요.");
+    if (after > before) messages.push(after === portalStage ? "별빛 신전 포털이 열렸어요!" :
+      "새 스테이지 해금 · " + worlds[after].name + (worlds[after].boss ? " · 최종 보스 드래곤 등장!" : ""));
+    const reward = Object.values(legends).find(item=>item.level===playerLevel(current.wins));
+    if (reward && current.wins%3===0) messages.push("전설 장비 해금 · "+reward.name);
+    if (round === match) {
+      $("worldUnlock").textContent = messages.join(" · ");
+      $("worldUnlock").hidden = !messages.length;
+      $("enterPortal").hidden = match.background!==dungeonStage;
     }
   });
 }
@@ -13082,8 +13179,12 @@ function gearUses(id) {
 function showGearRemaining() {
   const labels = Object.entries(items).filter(([id]) => gearInPlay(id))
     .map(([id,item]) => item.name + " " + gearUses(id) + "회");
+  if (round && round.state!=="finished" && !round.multiplayer && companionData().pet>=2) {
+    const type=petTypes[wallet.activePet];
+    labels.unshift(type.name+" · "+(type.flying ? "날개 바람" : "한방 방어")+(round.petUsed ? " 사용 완료" : " 1회"));
+  }
   $("gearRemaining").hidden = labels.length === 0;
-  $("gearRemaining").textContent = labels.length ? "남은 아이템 · " + labels.join(" · ") : "";
+  $("gearRemaining").textContent = labels.length ? labels.join(" · ") : "";
 }
 
 function spendBattleGear(id, after) {
@@ -13136,7 +13237,7 @@ $("jumpShopItems").addEventListener("click", event => {
       current.gems -= cost;
       current.shoeTiers[tier] = level+1;
       current.shoeUses[tier] += 1;
-      $("shopStatus").textContent = tier + "단 점프 신발을 " + (level+1) + "회용으로 강화했어!";
+      $("shopStatus").textContent = tier + "단 점프 신발을 " + (level+1) + "회용으로 강화했어요!";
       return;
     }
     if (!current.ownedShoes.includes(tier)) {
@@ -13148,7 +13249,7 @@ $("jumpShopItems").addEventListener("click", event => {
       current.shoeUses[tier] = 1;
     }
     current.jumpShoe = tier;
-    $("shopStatus").textContent = tier + "단 점프 신발을 장착했어.";
+    $("shopStatus").textContent = tier + "단 점프 신발을 장착했어요.";
   });
 });
 document.querySelectorAll("[data-item]").forEach(button => {
@@ -13162,13 +13263,13 @@ document.querySelectorAll("[data-item]").forEach(button => {
         current.gems -= item.price;
         current.gear[id] = "equipped";
         current.battleUses[id] = 1;
-        $("shopStatus").textContent = item.name + " 아이템을 사서 장착했어.";
+        $("shopStatus").textContent = item.name + " 아이템을 사서 장착했어요.";
       } else if (action === "equip" && state === "owned") {
         current.gear[id] = "equipped";
-        $("shopStatus").textContent = item.name + " 아이템을 장착했어.";
+        $("shopStatus").textContent = item.name + " 아이템을 장착했어요.";
       } else if (action === "unequip" && state === "equipped") {
         current.gear[id] = "owned";
-        $("shopStatus").textContent = item.name + " 아이템을 벗었어.";
+        $("shopStatus").textContent = item.name + " 아이템을 벗었어요.";
       } else if (action === "upgrade" && state) {
         const tier = current.tiers[id] ?? 1;
         const cost = upgradeCost(item, tier);
@@ -13176,7 +13277,7 @@ document.querySelectorAll("[data-item]").forEach(button => {
         current.gems -= cost;
         current.tiers[id] = tier+1;
         current.battleUses[id] += 1;
-        $("shopStatus").textContent = item.name + " 강화 완료! 최대 " + (tier+1) + "회 쓸 수 있어.";
+        $("shopStatus").textContent = item.name + " 강화 완료! 최대 " + (tier+1) + "회 쓸 수 있어요.";
       }
     });
   });
@@ -13242,6 +13343,11 @@ const soundBuffers = new Map();
 let music;
 let audioAssets;
 let mobileMusic;
+const stageMusic = {dungeon:"dungeon.mp3?v=20261226",temple:"temple.mp3?v=20261226"};
+function musicForStage() {
+  const stage=round ? round.background : Number($("jumpTerrain").dataset.stage);
+  return stage===dungeonStage ? "dungeon" : stage===portalStage ? "temple" : "music";
+}
 const mobileEffects = new Map();
 const appleMobileAudio = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -13286,6 +13392,7 @@ function primeSound() {
   configureAudioSession("playback");
   if (appleMobileAudio && !mobileMusic) {
     mobileMusic = mediaAudio("music");
+    mobileMusic.dataset.track = "music";
     mobileMusic.loop = true;
     mobileMusic.volume = .21;
   }
@@ -13322,6 +13429,13 @@ function primeSound() {
       },() => {});
       decoding?.catch(() => {});
     }
+    if (!mobileMusic) for (const [track,url] of Object.entries(stageMusic)) {
+      fetch(url).then(res=>res.arrayBuffer()).then(bytes=>context.decodeAudioData(bytes)).then(buffer=>{
+        if (audio!==context) return;
+        soundBuffers.set(track,buffer);
+        if (musicForStage()===track) syncMusic();
+      }).catch(()=>{});
+    }
     fetch("fireworks.wav?v=20261222-dragon").then(response => {
       if (!response.ok) throw new Error("firework audio unavailable");
       return response.arrayBuffer();
@@ -13350,12 +13464,24 @@ function playSound(name, volume, delay = 0, rate = 1) {
 function syncMusic() {
   const playing = soundOn && !document.hidden &&
     ((round && round.state !== "finished") || (jumpRun && !$("jumpMenu").hidden));
+  const track=musicForStage();
   if (mobileMusic) {
+    if (playing && mobileMusic.dataset.track!==track) {
+      mobileMusic.pause();
+      mobileMusic.src=stageMusic[track] || mediaAudio("music").src;
+      mobileMusic.dataset.track=track;
+    }
     if (playing && mobileMusic.paused) mobileMusic.play().catch(() => {});
     else if (!playing) mobileMusic.pause();
     return;
   }
-  const buffer = soundBuffers.get("music");
+  const buffer = soundBuffers.get(track);
+  if (music && music.track!==track) {
+    const end=audio.currentTime+.15;
+    music.gain.gain.linearRampToValueAtTime(0,end);
+    music.source.stop(end);
+    music=null;
+  }
   const shouldPlay = playing && audio?.state === "running" && buffer;
   if (shouldPlay && !music) {
     const source = audio.createBufferSource();
@@ -13366,7 +13492,7 @@ function syncMusic() {
     gain.gain.linearRampToValueAtTime(.21, audio.currentTime + .22);
     source.connect(gain).connect(audioOutput);
     source.start();
-    music = {source, gain};
+    music = {source,gain,track};
   }
   if (!shouldPlay && music) {
     const end = audio.currentTime + .12;
@@ -13513,9 +13639,13 @@ function cpuAnswer(letter, allowTrap = cpuMayUseTrap()) {
     .map(word => ({word, replies:replyCount(word)}))
     .filter(option => allowTrap || option.replies > 0);
   let scored = scoreWords(familiarOptions(letter));
+  if (round.challenge < 2 && scored.length && scored.every(option=>option.replies===0)) {
+    const safe = scoreWords(available(letter)).filter(option=>option.replies>0);
+    if (safe.length) scored = safe;
+  }
   if (!scored.length) scored = scoreWords(available(letter));
   if (round.challenge >= 2) {
-    const weight = (round.challenge-2)*180;
+    const weight = Math.min(6,round.world)*100;
     const pressure = option => option.replies + weight*(option.common || 0);
     if (weight) {
       for (const option of scored) {
@@ -13532,7 +13662,7 @@ function cpuAnswer(letter, allowTrap = cpuMayUseTrap()) {
     option.common = familiarOptions(last(option.word)).filter(word => word !== option.word).length;
   }
   if (round.challenge === 0) choices.sort((a, b) => b.common - a.common || b.replies - a.replies);
-  else choices.sort((a, b) => Math.abs(a.common - 2) - Math.abs(b.common - 2) || a.replies - b.replies);
+  else choices.sort((a, b) => Math.abs(a.common - (round.world>=4 ? 1 : 2)) - Math.abs(b.common - (round.world>=4 ? 1 : 2)) || a.replies - b.replies);
   return choices[0].word;
 }
 
@@ -13601,6 +13731,7 @@ $("jumpBack").addEventListener("click", () => {
 const jumpStarters = ["비행기","사과","두부","참새","복숭아","화산","껍질","꽃밭","첫눈","바느질"];
 const jumpRewardPoints = 50;
 const jumpRewardGems = 2;
+let lastJumpStarter;
 let jumpRun;
 let jumpComposing = false;
 
@@ -13624,12 +13755,18 @@ function jumpNextWord(word, used) {
   return ranked[index]?.candidate;
 }
 
+function treasureDistance() {
+  if (!jumpRun) return 0;
+  if (wallet.jumpShoe) return 2+wallet.jumpShoe;
+  return jumpRun.steps+1 === jumpRun.treasureAt ? 2 : -2;
+}
+
 function showJumpTrack() {
   const starts = allowedStarts(last(jumpRun.word),"ko");
   $("jumpScore").value = jumpRun.score;
   $("jumpDistance").textContent = jumpRun.position + "칸 이동";
-  $("jumpPrompt").textContent = "현재 섬은 ‘" + jumpRun.word + "’. " +
-    starts.map(letter => "‘" + letter + "’").join(" 또는 ") + "로 시작하는 단어를 입력해.";
+  $("jumpPrompt").textContent = "현재 섬 · ‘" + jumpRun.word + "’ · " +
+    starts.map(letter => "‘" + letter + "’").join(" 또는 ") + "로 시작하는 단어를 입력해 주세요.";
   const tiles = Array.from({length:11}, (_, index) => {
     const tile = document.createElement("div");
     tile.className = index === 1 ? "jump-island jump-current" : "jump-island";
@@ -13638,9 +13775,12 @@ function showJumpTrack() {
       if (jumpRun.previous) tile.classList.add("jump-typed");
     }
     if (index === 1) tile.textContent = jumpRun.word;
+    if (index===1+treasureDistance()) tile.classList.add("treasure");
     return tile;
   });
   $("jumpTrack").replaceChildren(...tiles);
+  $("jumpPrompt").classList.toggle("gold-jump",treasureDistance()>0);
+  if (treasureDistance()>0) $("jumpPrompt").textContent += " 다음은 황금 보물섬!";
   showJumpBackground();
   scheduleJumpVoxel();
   renderWorldMap();
@@ -13656,10 +13796,11 @@ function showJumpBackground() {
   const stage = wallet.jumpBackground ?? unlocked;
   const world = worlds[stage];
   $("jumpWorldLabel").textContent = world.name +
-    (wallet.jumpBackground === null && unlocked < worlds.length-1 ? " · 다음 " + (unlocked+1)*jumpStagePoints + "점" : "");
+    (wallet.jumpBackground === null && unlocked < worlds.length-1 ? " · 다음 " + stageGoal(unlocked+1,true,0) : "");
   const terrain = $("jumpTerrain");
   if (terrain.dataset.stage === String(stage)) return;
   terrain.dataset.stage = stage;
+  syncMusic();
   paintTerrain(stage,terrain.getContext("2d"));
   const sky = terrain.parentElement;
   sky.style.setProperty("--island-face", world.floor[0]);
@@ -13677,7 +13818,7 @@ function showBackgroundOptions() {
     for (const [index,world] of worlds.entries()) {
       const option = selector.options[index+1];
       option.disabled = index > stage;
-      const requirement = mode === "battle" ? world.wins + "승" : index * jumpStagePoints + "점";
+      const requirement = stageGoal(index,mode==="jump",0);
       option.text = world.name + (option.disabled ? " · " + requirement + " 필요" : "");
     }
     selector.value = wallet[mode + "Background"] ?? "auto";
@@ -13696,11 +13837,11 @@ function renderWorldMap() {
     ? (wallet.jumpBackground ?? jumpWorldIndex(jumpRun && !$("jumpMenu").hidden ? jumpRun.score : wallet.jumpBest))
     : (round && !$("match").hidden ? round.background : battleBackgroundIndex());
   const unit = isJump ? "점" : "승";
-  const need = index => isJump ? index*jumpStagePoints : worlds[index].wins;
+  const need = index => stageGoal(index,isJump,0);
   $("mapCurrent").textContent = "내 위치 · " + worlds[current].name;
   const next = worlds[frontier+1];
   $("mapProgress").textContent = (isJump ? "최고 " : "누적 ") + score + unit +
-    (next ? " · 다음 " + next.name + "까지 " + (need(frontier+1)-score) + unit : " · 모든 세계 해금!");
+    (next ? " · 다음 " + next.name + "까지 " + stageGoal(frontier+1,isJump,score) : " · 모든 세계 해금!");
   for (const button of $("mapModes").children) {
     button.setAttribute("aria-pressed",String(button.dataset.mapMode === mapMode));
   }
@@ -13735,7 +13876,7 @@ function renderWorldMap() {
     node.setAttribute("aria-current",state === "current" ? "location" : "false");
     node.querySelector(".map-node-status").textContent = state === "current" ? "내 위치" : state === "unlocked" ? "해금됨" : "잠김";
     node.querySelector("small").textContent = index === 0 ? "시작 지점" :
-      need(index) + unit + (state === "locked" ? " 필요" : " 달성");
+      index===portalStage && state!=="locked" ? "포털 해금" : need(index) + (state === "locked" ? " 필요" : " 달성");
     const button = node.querySelector("button");
     button.disabled = index > frontier;
     button.setAttribute("aria-label",worlds[index].name + (button.disabled ? " 잠김" : " 이동"));
@@ -13765,7 +13906,7 @@ $("mapRoute").addEventListener("click", event => {
   const button = event.target.closest("[data-map-stage]");
   if (!button || button.disabled) return;
   if (window.Multiplayer?.playing()) {
-    $("mapProgress").textContent = "친구 방에서 나간 뒤 경기장을 이동할 수 있어.";
+    $("mapProgress").textContent = "친구 방에서 나간 뒤 다른 경기장으로 이동할 수 있어요.";
     return;
   }
   const mode = mapMode;
@@ -13778,7 +13919,7 @@ $("mapRoute").addEventListener("click", event => {
     return;
   }
   changeWallet(current => {
-    const unlocked = mode === "battle" ? worldIndex(current.wins) : jumpWorldIndex(current.jumpBest);
+    const unlocked = mode === "battle" ? worldIndex(current.wins,current.defeated) : jumpWorldIndex(current.jumpBest,current.defeated);
     if (validBackground(stage,unlocked) === null) return;
     const automatic = mode === "battle" ? unlocked : activeJump ? jumpWorldIndex(jumpRun.score) : 0;
     current[mode + "Background"] = stage === automatic ? null : stage;
@@ -13815,16 +13956,18 @@ for (const mode of ["battle","jump"]) {
   selector.addEventListener("change", () => {
     const value = selector.value === "auto" ? null : Number(selector.value);
     changeWallet(current => {
-      const unlocked = mode === "battle" ? worldIndex(current.wins) : jumpWorldIndex(current.jumpBest);
+      const unlocked = mode === "battle" ? worldIndex(current.wins,current.defeated) : jumpWorldIndex(current.jumpBest,current.defeated);
       current[mode + "Background"] = validBackground(value,unlocked);
     });
   });
 }
 
-function startJump() {
+function startJump(starter) {
   jumpRun?.animations.forEach(animation => animation.cancel());
-  const word = jumpStarters[0];
-  jumpRun = {score:0,position:0,word,previous:"",used:new Set([word]),jumping:false,animations:[]};
+  const options = jumpStarters.filter(w=>w!==lastJumpStarter);
+  const word = starter || options[Math.floor(Math.random()*options.length)];
+  lastJumpStarter = word;
+  jumpRun = {score:0,position:0,steps:0,treasureAt:3,word,previous:"",used:new Set([word]),jumping:false,animations:[]};
   $("jumpTitle").textContent = "점프 월드";
   jumpComposing = false;
   $("jumpInput").value = "";
@@ -13893,11 +14036,21 @@ function animateJump(word,run,distance) {
     const previousMilestone = Math.floor(run.score / jumpRewardPoints);
     run.score += points;
     const milestone = Math.floor(run.score / jumpRewardPoints);
-    const gems = (milestone - previousMilestone) * jumpRewardGems;
+    run.steps++;
+    const treasure = run.steps === run.treasureAt || run.activeShoe>0;
+    if (run.steps === run.treasureAt) run.treasureAt += 4+Math.floor(Math.random()*3);
+    const loot = treasure ? (run.activeShoe ? 1+run.activeShoe*2 : 2) : 0;
+    const gems = (milestone - previousMilestone) * jumpRewardGems + loot;
     const score = run.score;
-    if (gems || score > wallet.jumpBest) changeWallet(current => {
+    if (gems || score > wallet.jumpBest || (wallet.activePet && companionData().pet<4)) changeWallet(current => {
       current.gems += gems;
+      const fox = current.jumpBest<50 && score>=50;
       current.jumpBest = Math.max(current.jumpBest,score);
+      const growth = growPet(current,1);
+      if (jumpRun === run && run.score===score) {
+        if (fox && !Object.hasOwn(current.pets,"fox")) $("jumpStatus").textContent += " 북극여우가 찾아왔어요!";
+        if (growth) $("jumpStatus").textContent += " "+growth;
+      }
     });
     run.position += distance + 1;
     run.previous = word;
@@ -13911,6 +14064,7 @@ function animateJump(word,run,distance) {
     showJumpTrack();
     window.Multiplayer?.jumpProgress(run,word);
     jumpMessage("‘" + word + "’ +" + points + "점" + (oneShot ? " · 한방 성공!" : "") +
+      (treasure ? " · 황금 보물섬!" : "") +
       (gems ? " · 보석 +" + gems + "개!" : " · 다음 보석 " + (milestone+1)*jumpRewardPoints + "점") +
       (newChain ? " 새 시작 섬 ‘" + nextWord + "’." : " 다음 섬 ‘" + nextWord + "’."));
   };
@@ -13937,18 +14091,18 @@ $("jumpHint").addEventListener("click", () => {
   const unused = word => word.length <= 20 && !jumpRun.used.has(word);
   const hint = starts.flatMap(letter => dictionaries.ko.commonStarts.get(letter) || []).find(unused) ||
     starts.flatMap(letter => dictionaries.ko.starts.get(letter) || []).find(unused);
-  jumpMessage(hint ? "힌트 · 추천 단어 ‘" + hint + "’" : "이을 수 있는 단어를 찾지 못했어.");
+  jumpMessage(hint ? "힌트 · 추천 단어 ‘" + hint + "’" : "이을 수 있는 단어를 찾지 못했어요.");
 });
 $("jumpForm").addEventListener("submit", event => {
   event.preventDefault();
   if (!jumpRun || jumpRun.jumping || jumpComposing) return;
   const word = normalizeWord($("jumpInput").value);
-  if (!/^[가-힣]{2,}$/.test(word)) return jumpMessage("한글 명사를 두 글자 이상 써 봐.",true);
+  if (!/^[가-힣]{2,}$/.test(word)) return jumpMessage("한글 명사를 두 글자 이상 써 보세요.",true);
   if (!allowedStarts(last(jumpRun.word),"ko").includes(word[0])) {
-    return jumpMessage("현재 섬 단어의 끝 글자로 시작해야 해.",true);
+    return jumpMessage("현재 섬 단어의 끝 글자로 시작해야 해요.",true);
   }
-  if (jumpRun.used.has(word)) return jumpMessage("이미 쓴 단어야. 다른 단어를 써 봐.",true);
-  if (!dictionaries.ko.words.has(word)) return jumpMessage("명사 사전에서 찾을 수 없어. 명사를 써 줘.",true);
+  if (jumpRun.used.has(word)) return jumpMessage("이미 쓴 단어예요. 다른 단어를 써 보세요.",true);
+  if (!dictionaries.ko.words.has(word)) return jumpMessage("명사 사전에서 찾을 수 없어요. 명사를 써 주세요.",true);
   jumpForward(word);
 });
 $("jumpRestart").addEventListener("click", () => {
@@ -13964,14 +14118,15 @@ function start(level, first, multiplayer = false) {
   const world = worldIndex(wallet.wins);
   const background = multiplayer ? 0 : battleBackgroundIndex();
   if (worlds[background].boss) level = "hard";
-  round = {language:selectedLanguage, multiplayer, speak:false, level, first, world, background, challenge:baseChallenge[level]+world, used:new Set(), usedStarts:new Map(), previous:"", lastSpeaker:null, state:"player", count:0, attack:null, feedback:null, winner:null, cut:"", skillPending:false,bossSpells:worlds[background].boss ? dragonSpellLimits[level] : 0,lastBossSpell:false,blockedBossSpell:""};
+  round = {language:selectedLanguage, multiplayer, speak:false, level, first, world, background, challenge:baseChallenge[level], used:new Set(), usedStarts:new Map(), previous:"", lastSpeaker:null, state:"player", count:0, attack:null, feedback:null, winner:null, cut:"", skillPending:false,bossSpells:worlds[background].boss ? dragonSpellLimits[level] : 0,lastBossSpell:false,blockedBossSpell:""};
   composing = false;
   showMatch(true);
   $("mode").textContent = (round.language === "en" ? "English · " : "난이도 ") + levels[level] + " · " + worlds[round.background].name;
+  $("duel").classList.remove("wind-away");
   $("cpuName").textContent = worlds[round.background].monster;
   $("back").textContent = worlds[background].boss ? "배경·순서 선택" : "난이도 선택";
   $("cpuName").closest(".actor").dataset.boss = String(Boolean(worlds[round.background].boss));
-  $("worldUnlock").hidden = true;
+  $("worldUnlock").hidden = $("enterPortal").hidden = true;
   $("play").hidden = $("tools").hidden = false;
   $("result").hidden = true;
   $("myWord").textContent = $("cpuWord").textContent = "—";
@@ -13979,14 +14134,14 @@ function start(level, first, multiplayer = false) {
   $("word").value = "";
   $("word").lang = round.language === "en" ? "en-US" : "ko-KR";
   $("word").placeholder = round.language === "en" ? "apple" : "예: 사과";
-  $("prompt").textContent = "첫 단어를 써 봐";
-  status(worlds[background].boss ? "최종 보스 드래곤! 드래곤의 희귀 한방 명사를 조심해." : "");
+  $("prompt").textContent = "첫 단어를 써 보세요";
+  status(worlds[background].boss ? "최종 보스 드래곤! 드래곤의 희귀 한방 명사를 조심하세요." : "");
   if (first === "cpu") {
     const openers = computerOpeners[round.language];
     const word = openers[Math.floor(Math.random() * openers.length)];
     addWord(word, "cpu");
     showPrompt(last(word));
-    status((worlds[background].boss ? "드래곤" : "컴퓨터") + "가 먼저 ‘" + word + "’라고 했어.");
+    status((worlds[background].boss ? "드래곤" : "컴퓨터") + "의 첫 단어 · ‘" + word + "’");
   }
   setLocks(false);
   showWallet();
@@ -14032,6 +14187,8 @@ function finish(won, blocked = false, defense = "") {
   clearTimeout(timer);
   stopVoice();
   round.state = "finished";
+  round.windTime = null;
+  $("duel").classList.remove("wind-away");
   showWallet();
   round.winner = won ? "player" : "cpu";
   round.finishTime = performance.now();
@@ -14053,11 +14210,11 @@ function finish(won, blocked = false, defense = "") {
     : "컴퓨터 승리!";
   $("summary").textContent = won
     ? (worlds[round.background].boss ? "최종 보스 드래곤 격파! " : "") +
-      (defense ? round.blockedBossSpell ? "방패로 희귀 한방 단어 ‘" + round.blockedBossSpell + "’을 막았어!" : defense + " 덕분에 컴퓨터의 한방 단어를 막았어!"
-      : "컴퓨터가 첫 글자가 " + firstLetterText(last(round.previous)) + "인 단어를 찾지 못했어.")
+      (defense ? defense==="펫" ? "펫이 한방 단어를 막아 줬어요! · ‘" + round.petBlocked + "’" : round.blockedBossSpell ? "방패로 희귀 한방 단어를 막았어요! · ‘" + round.blockedBossSpell + "’" : defense + " 덕분에 컴퓨터의 한방 단어를 막았어요!"
+      : "컴퓨터가 다음 단어를 찾지 못했어요. 첫 글자 · " + firstLetterText(last(round.previous)))
     : blocked
-      ? (round.lastBossSpell ? "드래곤의 희귀 한방 단어 ‘" + round.previous + "’에 막혔어. 검이나 방패로 막을 수 있어." : "첫 글자가 " + firstLetterText(chainLetter()) + "인 단어가 남아 있지 않아.")
-      : "이번 판에서 단어를 " + round.count + "개 이었어.";
+      ? (round.lastBossSpell ? "드래곤의 희귀 한방 단어 ‘" + round.previous + "’에 막혔어요. 검이나 방패로 막을 수 있어요." : "더 이을 단어가 없어요. 첫 글자 · " + firstLetterText(chainLetter()))
+      : "이번 판에서 이은 단어는 총 " + round.count + "개예요.";
   $("gemReward").hidden = !won;
   if (won) {
     const amount = gemRewards[round.level];
@@ -14080,7 +14237,26 @@ function canUseSword() {
     !round.skillPending && round.lastSpeaker === "cpu" && swordWord().length >= 2;
 }
 
+function canPrepareWind() {
+  return round && !round.multiplayer && companionData().pet>=2 && petTypes[wallet.activePet].flying;
+}
+
+$("windSkill").addEventListener("click",()=>{
+  if (!canPrepareWind() || round.state!=="player" || round.petUsed || round.skillPending) return;
+  round.windReady = !round.windReady;
+  showItemSkills();
+  status(round.windReady ? "날개 바람 준비! 단어를 맞히면 한 번 더 이을 수 있어요." : "날개 바람을 아껴 뒀어요.");
+  $("word").focus();
+});
+
 function showItemSkills() {
+  const wind=$("windSkill");
+  wind.hidden=!canPrepareWind();
+  if (!wind.hidden) {
+    wind.disabled=round.petUsed || round.state!=="player" || round.skillPending;
+    wind.textContent=round.petUsed ? "날개 바람 사용함" : round.windReady ? "바람 취소" : "날개 바람";
+    wind.setAttribute("aria-pressed",String(!!round.windReady));
+  }
   const sword = $("swordSkill");
   sword.hidden = !gearInPlay("sword");
   sword.disabled = !canUseSword();
@@ -14101,13 +14277,13 @@ $("armorSkill").addEventListener("click", () => {
   const isOneShot = candidate => candidate.length <= $("word").maxLength && !shown.includes(candidate) && replyCount(candidate) === 0;
   const word = familiarOptions(letter).find(isOneShot) || available(letter).find(isOneShot);
   if (!word) {
-    status(shown.length ? "갑옷 한방 힌트 · ‘" + shown.join("’, ‘") + "’ · 다른 한방 단어가 없어."
-      : "지금 이을 수 있는 한방 단어가 없어.");
+    status(shown.length ? "갑옷 한방 힌트 · ‘" + shown.join("’, ‘") + "’ · 다른 한방 단어가 없어요."
+      : "지금 이을 수 있는 한방 단어가 없어요.");
     return;
   }
   spendBattleGear("armor", spent => {
     setLocks(false);
-    if (!spent) return status("갑옷을 다시 장착해 줘.");
+    if (!spent) return status("갑옷을 다시 장착해 주세요.");
     shown.push(word);
     round.armorHints.set(letter,shown);
     status("갑옷 한방 힌트 · ‘" + shown.join("’, ‘") + "’");
@@ -14149,7 +14325,7 @@ document.querySelectorAll("[data-cut]").forEach(button => {
     spendBattleGear("sword", spent => {
       if (!spent) {
         setLocks(false);
-        return status("검을 다시 장착해 줘.");
+        return status("검을 다시 장착해 주세요.");
       }
       round.cut = part;
       playSound("flight", .35);
@@ -14160,7 +14336,7 @@ document.querySelectorAll("[data-cut]").forEach(button => {
       }
       showPrompt(letter);
       setLocks(false);
-      status(blocked ? "⚔ 지금 조각에는 이을 단어가 없어. 검으로 한 번 더 잘라 봐."
+      status(blocked ? "⚔ 지금 조각에는 이을 단어가 없어요. 검으로 한 번 더 잘라 보세요."
         : "⚔ 선택한 조각 ‘" + round.cut + "’ · 다음 글자 " + firstLetterText(letter));
       $("word").value = "";
       $("word").focus();
@@ -14190,7 +14366,7 @@ function stopVoice() {
 function dictationHelp() {
   const language = round.language === "en" ? "영어" : "한국어";
   $("word").focus();
-  status("키보드의 " + language + " 자판에서 마이크를 누르고 단어를 말한 뒤, 잇기를 눌러.");
+  status("키보드의 " + language + " 자판에서 마이크를 누르고 단어를 말한 뒤, ‘잇기’를 눌러 주세요.");
 }
 
 function speakAnswer(word) {
@@ -14207,7 +14383,7 @@ $("voice").addEventListener("click", () => {
   round.speak = true;
   if (activeSpeech) {
     stopVoice();
-    status("말하기를 멈췄어.");
+    status("말하기를 멈췄어요.");
     return;
   }
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -14222,7 +14398,7 @@ $("voice").addEventListener("click", () => {
   recognition.maxAlternatives = 3;
   activeSpeech = recognition;
   $("voice").textContent = "■ 듣는 중";
-  status("단어 하나를 말해 봐.");
+  status("단어 하나를 말해 보세요.");
 
   recognition.onresult = event => {
     if (activeSpeech !== recognition || round?.state !== "player") return;
@@ -14250,7 +14426,7 @@ $("voice").addEventListener("click", () => {
     if (activeSpeech !== recognition) return;
     activeSpeech = null;
     $("voice").textContent = "🎙 말하기";
-    status("단어를 듣지 못했어. 한 번 더 말하거나 키보드로 입력해 봐.");
+    status("단어를 듣지 못했어요. 한 번 더 말하거나 키보드로 입력해 보세요.");
   };
   try {
     recognition.start();
@@ -14275,23 +14451,39 @@ $("turn").addEventListener("submit", event => {
   const nextLetter = chainLetter();
   const isEnglish = round.language === "en";
   if (!(isEnglish ? /^[a-z]{2,}$/ : /^[가-힣]{2,}$/).test(word)) {
-    return rejectWord(isEnglish ? "영어 명사를 두 글자 이상 써 봐." : "한글 명사를 두 글자 이상 써 봐.");
+    return rejectWord(isEnglish ? "영어 명사를 두 글자 이상 써 보세요." : "한글 명사를 두 글자 이상 써 보세요.");
   }
   if (nextLetter && !allowedStarts(nextLetter).includes(word[0])) {
-    return rejectWord("첫 글자는 " + firstLetterText(nextLetter) + "이어야 해.");
+    return rejectWord("첫 글자를 확인해 주세요. 가능한 글자 · " + firstLetterText(nextLetter));
   }
-  if (round.used.has(word)) return rejectWord("이미 나온 단어야. 다른 단어를 써 봐.");
+  if (round.used.has(word)) return rejectWord("이미 나온 단어예요. 다른 단어를 써 보세요.");
   if (!lexicon.has(word)) return rejectWord(isEnglish
-    ? "영어 명사 사전에서 찾을 수 없어. 다른 명사를 써 봐."
-    : "명사 사전에서 찾을 수 없어. 다른 명사를 써 봐.");
+    ? "영어 명사 사전에서 찾을 수 없어요. 다른 명사를 써 보세요."
+    : "명사 사전에서 찾을 수 없어요. 다른 명사를 써 보세요.");
   if (!round.previous && !canOpenWith(word)) {
-    return rejectWord("판을 시작할 땐 컴퓨터가 이어 갈 수 있는 단어를 써 줘.");
+    return rejectWord("판을 시작할 땐 컴퓨터가 이어 갈 수 있는 단어를 써 주세요.");
   }
   wordFeedback("right");
   addWord(word, "player");
   round.count += 1;
-  round.state = "cpu";
   $("word").value = "";
+  if (round.windTime!=null) {
+    round.windTime=null;
+    round.returnTime=performance.now();
+    $("duel").classList.remove("wind-away");
+  }
+  if (round.windReady && !round.petUsed && canPrepareWind() && available(last(word)).length) {
+    round.petUsed=true;
+    round.windReady=false;
+    round.windTime=performance.now();
+    $("duel").classList.add("wind-away");
+    playSound("flight",.7);
+    showPrompt(last(word));
+    status("날개 바람! 몬스터가 날아갔어요. ‘"+word+"’에 한 번 더 이어 보세요!");
+    setLocks(false);
+    return;
+  }
+  round.state = "cpu";
   setLocks(true);
   status("컴퓨터가 단어를 생각 중…");
 
@@ -14309,11 +14501,20 @@ $("turn").addEventListener("submit", event => {
       const rescue = blocked && canUseSword() && canContinueAfterCut(reply, gearUses("sword"));
       if (blocked && !rescue) return finish(false, true);
       showPrompt(last(reply));
-      status(blocked ? (round.lastBossSpell ? "🐉 드래곤 희귀 명사 ‘" + reply + "’! " : "") + "⚔ 검 기술로 단어를 자르면 이어 갈 수 있어."
-        : (defense ? round.blockedBossSpell ? "방패로 희귀 한방 단어 ‘" + round.blockedBossSpell + "’을 막았어! " : defense + " 덕분에 한방 단어를 막았어! " : "") + "컴퓨터 답은 ‘" + reply + "’. 네 차례야!");
       setLocks(false);
+      if (defense==="펫") return status(petTypes[wallet.activePet].name+" 방어 성공! 막은 단어 · ‘"+round.petBlocked+"’ · 컴퓨터 답 · ‘"+reply+"’");
+      status(blocked ? (round.lastBossSpell ? "🐉 드래곤 희귀 명사 ‘" + reply + "’! " : "") + "⚔ 검 기술로 단어를 자르면 이어 갈 수 있어요."
+        : (defense ? round.blockedBossSpell ? "방패로 희귀 한방 단어를 막았어요! · ‘" + round.blockedBossSpell + "’ " : defense + " 덕분에 한방 단어를 막았어요! " : "") + "컴퓨터 답 · ‘" + reply + "’ · 이제 단어를 이어 보세요!");
     };
-    if (gearUses("shield") > 0 && answer && replyCount(answer) === 0) {
+    const oneShot = answer && replyCount(answer)===0;
+    if (oneShot && !round.petUsed && companionData().pet>=2 && !petTypes[wallet.activePet].flying) {
+      round.petUsed=true;
+      round.petBlocked = answer;
+      round.petGuardTime = performance.now();
+      showGearRemaining();
+      playSound("impact",.36);
+      completeTurn(cpuAnswer(letter,false),"펫");
+    } else if (gearUses("shield") > 0 && oneShot) {
       spendBattleGear("shield", spent => {
         if (spent) {
           round.blockedBossSpell = spell || "";
@@ -14355,9 +14556,9 @@ $("orderBack").addEventListener("click", () => {
 $("hint").addEventListener("click", () => {
   if (round.state !== "player") return;
   const option = round.previous
-    ? familiarOptions(chainLetter())[0]
+    ? familiarOptions(chainLetter())[0] || available(chainLetter()).find(word=>word.length<=20)
     : (round.language === "en" ? "apple" : "사과");
-  status(option ? "힌트 · 추천 단어 ‘" + option + "’" : "쉬운 힌트를 찾지 못했어.");
+  status(option ? "힌트 · 추천 단어 ‘" + option + "’" : "쉬운 힌트를 찾지 못했어요.");
 });
 $("giveUp").addEventListener("click", () => round?.multiplayer ? window.Multiplayer.resign() : finish(false));
 $("again").addEventListener("click", () => {
@@ -14458,6 +14659,26 @@ function paintTerrain(stage,context = sky) {
 }
 
 function drawNewTerrain(sprite,block) {
+  if (sprite === "guardian") {
+    ["#152351","#243c78","#3b549a","#6669b4","#9497d8","#f4c1ba"].forEach((color,i)=>block(0,i*19,320,19,color));
+    for(let i=0;i<78;i++) {
+      const x=(i*83)%320, y=(i*i*13+17*i)%78;
+      block(x,y,2,2,"#bafbf9");
+      if(i%7===0){block(x-2,y,6,2,"#fff8bc");block(x,y-2,2,6,"#fff8bc");}
+    }
+    for(const x of [10,58,244,292]) {
+      const y=x===10||x===292 ? 19:40;
+      block(x,y,18,96,"#56659c");block(x+3,y,4,85,"#a6d5f6");block(x+9,y,3,85,"#7a97cf");
+      block(x-4,y,26,5,"#ffde8b");block(x+6,y-11,6,10,"#81fafa");block(x+3,y-8,12,4,"#bcffff");
+    }
+    for(let y=-31;y<=31;y+=3){
+      const r=Math.round(Math.sqrt(1024-y*y)*.82);
+      block(160-r,52+y,2*r,3,"#86c6ed");block(163-r,52+y,2*r-6,3,"#5354a4");
+      block(160-r,52+y,3,3,"#ffedb3");block(157+r,52+y,3,3,"#aafffa");
+    }
+    for(let i=0;i<5;i++){block(120-i*12,84+i*6,80+i*24,6,"#4e5791");block(120-i*12,84+i*6,80+i*24,2,"#8ddcec");}
+    return;
+  }
   if (sprite === "dragon") {
     block(0,0,320,112,"#211b27");
     for (let y=0; y<94; y+=12) {
@@ -14587,6 +14808,10 @@ let jumpVoxelFrame = 0;
 let battleVoxelLastFrame = 0;
 const shopVoxelViews = new Map();
 const sprites = {
+  guardian:{
+    light:"#bffbff",colors:{A:"#344580",B:"#68caca",C:"#fcdb85",D:"#e6ffff",E:"#6691dd"},
+    rows:["........CC..........",".......CDDC.........","....C...CC...C......","....CCBBBBBBCC......",".....CDAAAADC.......",".....BBDBBDBB.......",".....BCACCACB.......","....ACBBBBBBCA......","..CCEECCCCCCEECC....",".BDDBAABDDBAABDDB...","..BBAAACDDCAAABB....","..BB..ABCCBA..BB....","..CC..AEEEEA..CC....","......B....B........",".....BC....CB.......","....CCC....CCC......"]
+  },
   player:{
     light:"#fef199",
     colors:{A:"#17334c",B:"#2c6ea3",C:"#61c4e8",D:"#bceaff",E:"#e6a166",F:"#ffe0aa",G:"#342b35",H:"#db5d30",I:"#ffae43",J:"#3a625d",K:"#579581",L:"#e89568",M:"#2d2034",N:"#60372d",O:"#9e5b36",P:"#d78d51"},
@@ -14922,8 +15147,8 @@ function showAvatarFace(face, rotate = true) {
     button.setAttribute("aria-pressed", String(button.dataset.face === face));
   }
   $("avatarHelp").textContent = face === "front"
-    ? "방향과 색을 고르고 칸을 누르거나 쓸어 그려 봐. 키보드로도 색칠할 수 있어."
-    : "이 방향의 칸을 색칠해 봐. 빈 칸에는 새 모양을 만들 수 있어.";
+    ? "방향과 색을 고르고 칸을 누르거나 쓸어 그려 보세요. 키보드로도 색칠할 수 있어요."
+    : "이 방향의 칸을 색칠해 보세요. 빈 칸에는 새 모양을 만들 수 있어요.";
   if (rotate && avatarVoxelView) {
     const angle = {front:.38,right:Math.PI/2,back:Math.PI,left:-Math.PI/2}[face];
     avatarVoxelView.setAngle(angle,.12);
@@ -15050,7 +15275,7 @@ $("avatarLibraryList").addEventListener("click", event => {
   showAvatarFace("front");
 });
 $("clothingOpen").addEventListener("click", () => {
-  $("clothingStatus").textContent = "한 번 구매하면 계속 입을 수 있어.";
+  $("clothingStatus").textContent = "한 번 구매하면 계속 입을 수 있어요.";
   $("clothingShop").showModal();
   renderClothingShop();
 });
@@ -15066,14 +15291,14 @@ $("clothingList").addEventListener("click", event => {
   const equip = () => {
     rememberAvatarDraft();
     avatarDraftOutfit[item.slot] = id;
-    $("clothingStatus").textContent = item.name + "을(를) 입혔어.";
+    $("clothingStatus").textContent = "새로 입은 옷 · " + item.name;
     renderClothingShop();
     showAvatarDraft();
   };
   if (avatarDraftOutfit[item.slot] === id) {
     rememberAvatarDraft();
     delete avatarDraftOutfit[item.slot];
-    $("clothingStatus").textContent = item.name + "을(를) 벗었어.";
+    $("clothingStatus").textContent = "벗은 옷 · " + item.name;
     renderClothingShop();
     showAvatarDraft();
     return;
@@ -15100,7 +15325,7 @@ function showAvatarNameStep(naming) {
 
 $("avatarSave").addEventListener("click", () => {
   if (!avatarDraft.some(Boolean)) {
-    $("avatarStatus").textContent = "색을 한 칸 이상 칠하고 저장해 줘.";
+    $("avatarStatus").textContent = "색을 한 칸 이상 칠하고 저장해 주세요.";
     return;
   }
   showAvatarNameStep(true);
@@ -15115,7 +15340,7 @@ $("avatarNameForm").addEventListener("submit", event => {
   event.preventDefault();
   const name = $("avatarName").value.trim();
   if (!name) {
-    $("avatarNameStatus").textContent = "캐릭터 이름을 써 줘.";
+    $("avatarNameStatus").textContent = "캐릭터 이름을 써 주세요.";
     $("avatarName").focus();
     return;
   }
@@ -15131,7 +15356,7 @@ $("avatarNameForm").addEventListener("submit", event => {
   try {
     localStorage.setItem(avatarKey,JSON.stringify({...profile,library}));
   } catch {
-    $("avatarNameStatus").textContent = "이 브라우저에 캐릭터를 저장할 수 없어.";
+    $("avatarNameStatus").textContent = "이 브라우저에 캐릭터를 저장할 수 없어요.";
     return;
   }
   avatarProfile = profile;
@@ -15513,6 +15738,10 @@ function renderBattleVoxel(now) {
     ? Math.abs(Math.sin(now/150))*5 : Math.sin(now/200)*(side === "player" ? 2 : -2);
   VoxelScenes.battle(battleVoxelView,{
     width:canvas.clientWidth,height:canvas.clientHeight,world:round.background,
+    ...(!round.multiplayer ? companionData() : {}),coop:round.coop,
+    windAge:round.windTime!=null ? now-round.windTime : Infinity,
+    returnAge:round.returnTime!=null && !round.winner ? now-round.returnTime : Infinity,
+    petGuardAge:round.petGuardTime ? now-round.petGuardTime : Infinity,
     floor:worlds[round.background].floor,player:battleVoxelPlayer(),
     monster:round.friendProfile ? dressedAvatar(round.friendProfile.colors || avatarDefault,round.friendProfile.faces,round.friendProfile.outfit,round.friendProfile.extras) : voxelMonsters[worlds[round.background].sprite],friend:Boolean(round.friendProfile),participants:round.participants,attackPlayerId:round.attackPlayerId,attackTargetId:round.attackTargetId,playerLift:lift("player"),cpuLift:lift("cpu"),
     attack:round.attack,feedback:round.feedback,winner:round.winner,winAge:round.winner ? Math.max(0,now-round.finishTime) : 0,now,motion
@@ -15525,7 +15754,7 @@ function scheduleJumpVoxel() {
   }
 }
 
-function renderJumpVoxel() {
+function renderJumpVoxel(now) {
   jumpVoxelFrame = 0;
   if (!jumpVoxelView || $("jumpMenu").hidden || !jumpRun) return;
   const canvas = jumpVoxelView.canvas;
@@ -15537,15 +15766,15 @@ function renderJumpVoxel() {
   const tiles = [...$("jumpTrack").children].map(tile => {
     const bounds = tile.getBoundingClientRect();
     return {x:bounds.left + bounds.width/2 - sky.left,word:tile.textContent,
-      current:tile.classList.contains("jump-current"),typed:tile.classList.contains("jump-typed")};
+      treasure:tile.classList.contains("treasure"),current:tile.classList.contains("jump-current"),typed:tile.classList.contains("jump-typed")};
   });
   const world = Number($("jumpTerrain").dataset.stage) || 0;
   VoxelScenes.jump(jumpVoxelView,{
     width:sky.width,height:sky.height,world,floor:worlds[world].floor,
-    player:jumpVoxelPlayer(),tiles,
+    player:jumpVoxelPlayer(),tiles,...companionData(),now,motion:!reducedMotion.matches,
     avatarX:avatarBounds.left + avatarBounds.width/2 - sky.left,avatarY,jumping:jumpRun.jumping,friend:window.Multiplayer?.jumpFriend(jumpRun)
   });
-  if (jumpRun.jumping) scheduleJumpVoxel();
+  if (jumpRun.jumping || (!reducedMotion.matches && wallet.activePet && !document.hidden)) scheduleJumpVoxel();
 }
 
 function renderAvatarVoxel() {
@@ -15688,6 +15917,8 @@ if (window.Voxel3D && window.VoxelScenes) {
   observer.observe($("avatarVoxel"));
 }
 </script>
-<script src="multiplayer.js?v=20261221-group"></script>
+<script src="house.js?v=20261226"></script>
+<script src="adventure.js?v=20261226"></script>
+<script src="multiplayer.js?v=20261226-coop"></script>
 </body>
 </html>

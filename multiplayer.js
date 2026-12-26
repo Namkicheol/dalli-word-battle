@@ -11,6 +11,23 @@
   let connecting = false;
   let pollTimer = 0;
   let jumpQueue = Promise.resolve();
+  let skipTimer = 0;
+
+  const invite = $("battleFriendInvite");
+  const coopInvite = invite.cloneNode(false);
+  coopInvite.id = "coopInvite";
+  coopInvite.textContent = "협동 보스전";
+  invite.after(coopInvite);
+  new MutationObserver(()=>{ coopInvite.hidden = invite.hidden; })
+    .observe(invite,{attributes:true,attributeFilter:["hidden"]});
+  $("friendStatus").insertAdjacentHTML("afterend", `
+    <p id="coopRules" hidden>2~4명이 차례로 명사를 이어 거대 보스를 물리쳐 보세요! 일반 단어는 보스 체력을 1, 한방 단어는 3 깎아요. 한방 단어 뒤에는 새로 시작해요. 첫 단어는 다음 사람이 이어 갈 수 있는 명사로 골라 주세요. 차례를 넘길 때마다 팀 하트 3개 중 하나가 사라져요. 1분이 지나면 친구도 대신 차례를 넘길 수 있어요.</p>`);
+  $("duel").insertAdjacentHTML("beforeend", `
+    <div id="coopHud" hidden>
+      <span id="coopHealth"></span><span id="coopLives"></span>
+      <progress id="coopBar" aria-label="거대 보스 체력"></progress>
+    </div>`);
+  $("giveUp").insertAdjacentHTML("beforebegin", '<button type="button" class="flat" id="coopPass" hidden>넘기기 ♥−1</button>');
 
   function initialProfile() {
     return {
@@ -35,7 +52,7 @@
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const error = new Error(data.error || "친구 방에 연결할 수 없어.");
+      const error = new Error(data.error || "친구 방에 연결할 수 없어요.");
       error.status = response.status;
       error.room = data.room;
       throw error;
@@ -57,11 +74,12 @@
     url.search = "";
     url.hash = "";
     url.searchParams.set("friend",id);
+    if (session?.room.coop) url.searchParams.set("coop","1");
     return url.href;
   }
 
   function shareText() {
-    return "달리 끝말잇기에서 함께 놀자! " + $("friendLink").value;
+    return (session?.room.coop ? "달리 끝말잇기에서 같이 보스를 물리쳐요! " : "달리 끝말잇기에서 함께 놀아요! ") + $("friendLink").value;
   }
 
   function playerName(room,player) {
@@ -95,7 +113,12 @@
 
   function renderDialog() {
     const room = session?.room;
-    $("friendTitle").textContent = room
+    const coop = room ? room.coop : inviteMode === "coop";
+    const waiting = room?.mode === "battle" && room.status === "waiting";
+    invite.disabled = Boolean(waiting && coop);
+    coopInvite.disabled = Boolean(waiting && !coop);
+    $("coopRules").hidden = !coop;
+    $("friendTitle").textContent = coop ? "협동 보스전" : room
       ? (room.mode === "jump" ? "점프 월드 친구 방" : "끝말잇기 친구 방")
       : incomingRoom ? "친구의 초대" : "친구 초대";
     $("friendCreate").hidden = Boolean(room || incomingRoom || connecting);
@@ -107,8 +130,8 @@
     if (room?.status === "waiting") {
       $("friendStatus").textContent = room.groupBattle
         ? (room.players.length + "/" + room.maxPlayers + "명 · " +
-          (room.players[0].id === session.playerId ? "친구를 초대하고 시작 버튼을 눌러." : "방장이 시작할 때까지 기다려."))
-        : "친구에게 초대 링크를 보내 줘. 친구가 들어오면 바로 시작해!";
+          (room.players[0].id === session.playerId ? "친구를 초대하고 시작 버튼을 눌러 주세요." : "방장이 시작할 때까지 기다려 주세요."))
+        : "친구에게 초대 링크를 보내 주세요. 친구가 들어오면 바로 시작해요!";
       $("friendLink").value = inviteLink(room.id);
       const message = encodeURIComponent(shareText());
       const apple = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
@@ -116,19 +139,22 @@
       $("friendSms").href = "sms:" + (apple ? "?&body=" : "?body=") + message;
       $("friendLine").href = "https://line.me/R/msg/text/?" + message;
     } else if (room?.status === "playing") {
-      $("friendStatus").textContent = "친구와 연결되어 있어.";
+      $("friendStatus").textContent = "친구와 연결됐어요.";
     } else if (room?.status === "finished") {
-      $("friendStatus").textContent = "친구와의 게임이 끝났어.";
+      $("friendStatus").textContent = "친구와의 게임이 끝났어요.";
     } else {
       $("friendStatus").textContent = connecting ? "친구 방에 연결 중…" :
-        incomingRoom ? "초대받은 방으로 들어갈래?" : "방을 만들고 친구에게 초대 링크를 보내.";
+        incomingRoom ? "초대받은 방에 들어갈까요?" : "방을 만들고 친구에게 초대 링크를 보내 주세요.";
     }
-    $("battleFriendInvite").textContent = room?.mode === "battle" && room.status === "waiting" ? "친구 기다리는 중" : "친구 초대";
+    $("battleFriendInvite").textContent = waiting && !coop ? "친구 기다리는 중" : "친구 초대";
+    coopInvite.textContent = coop && waiting ? "협동 방 대기 중" : "협동 보스전";
     $("jumpFriendInvite").textContent = room?.mode === "jump" && room.status !== "finished" ? "친구 방" : "친구 초대";
   }
 
   function openInvite(mode) {
-    if (session && (session.room.mode !== mode || session.room.status === "finished")) leave();
+    if (connecting) return;
+    const current = session?.room.coop ? "coop" : session?.room.mode;
+    if (session && (current !== mode || session.room.status === "finished")) leave();
     inviteMode = mode;
     incomingRoom = "";
     renderDialog();
@@ -142,7 +168,8 @@
     renderDialog();
     try {
       const data = await request(join ? "/" + encodeURIComponent(incomingRoom) + "/join" : "", {
-        mode: inviteMode, language: inviteMode === "jump" ? "ko" : selectedLanguage, groupBattle: inviteMode === "battle",
+        mode: inviteMode === "coop" ? "battle" : inviteMode, language: inviteMode === "jump" ? "ko" : selectedLanguage,
+        groupBattle: inviteMode !== "jump", coop: inviteMode === "coop",
         profile: initialProfile()
       });
       session = {...data, started:false, busy:false};
@@ -151,6 +178,7 @@
       if (join) {
         const url = new URL(location.href);
         url.searchParams.delete("friend");
+        url.searchParams.delete("coop");
         history.replaceState(null,"",url);
       }
       applyRoom(data.room);
@@ -184,12 +212,12 @@
         if (round?.multiplayer) {
           round.state = "finished";
           setLocks(true);
-          status("친구 방이 닫혔어. 난이도 선택에서 새 방을 만들 수 있어.");
+          status("친구 방이 닫혔어요. 난이도 선택에서 새 방을 만들 수 있어요.");
         }
         leave(false);
         $("friendStatus").textContent = error.message;
       } else if (dialog.open) {
-        $("friendStatus").textContent = "연결을 다시 시도하고 있어…";
+        $("friendStatus").textContent = "연결을 다시 시도하고 있어요…";
       }
     } finally {
       if (session === active) schedulePoll();
@@ -212,7 +240,8 @@
       selectedLanguage = room.language;
       showGameMenu("battle");
       start("normal","player",true);
-      $("mode").textContent = "친구 배틀 · " + (room.language === "en" ? "English" : "한국어");
+      round.coop = Boolean(room.coop);
+      $("mode").textContent = (room.coop ? "협동 보스전 · " : "친구 배틀 · ") + (room.language === "en" ? "English" : "한국어");
       $("back").textContent = "방 나가기";
     } else {
       if (round) {
@@ -222,7 +251,7 @@
         showMatch(false);
       }
       showGameMenu("jump-play");
-      startJump();
+      startJump(room.starter || "비행기");
       const mine = room.players.find(player => player.id === session.playerId);
       if (mine?.score) {
         jumpRun.score = mine.score;
@@ -246,10 +275,10 @@
       if (room.groupBattle && $("menu").hidden) showGameMenu("battle");
       return;
     }
-    if (!session.started && room.status === "finished" && !room.history.length && !room.winner) {
+    if (!session.started && room.status === "finished" && !room.history.length && !room.winner && !room.maxBossHP) {
       leave(false);
       if (dialog.open) {
-        $("friendStatus").textContent = "방장이 친구 방을 닫았어.";
+        $("friendStatus").textContent = "방장이 친구 방을 닫았어요.";
         $("friendCreate").hidden = false;
       }
       return;
@@ -271,7 +300,7 @@
       const name = document.createElement("b");
       const word = document.createElement("small");
       const turn = room.turn === player.id;
-      const won = room.winner === player.id;
+      const won = room.coop ? room.winner === "team" && !player.left : room.winner === player.id;
       const mine = session.playerId === player.id;
       member.className = "battle-member";
       member.dataset.turn = String(turn);
@@ -299,6 +328,31 @@
     return null;
   }
 
+  function renderCoop(room) {
+    if (round.lives > room.lives && room.history.length === round.used.size) {
+      round.attack = {who:"cpu",letter:"♥",time:performance.now(),boss:true};
+      round.attackTargetId = round.lastTurn;
+    }
+    round.lastTurn = room.turn;
+    round.bossHP = room.bossHP;
+    round.maxBossHP = room.maxBossHP;
+    round.lives = room.lives;
+    $("coopHud").hidden = false;
+    $("coopHealth").textContent = "거대 보스 " + room.bossHP + "/" + room.maxBossHP;
+    $("coopBar").max = room.maxBossHP;
+    $("coopBar").value = room.bossHP;
+    $("coopLives").textContent = "팀 " + "♥".repeat(room.lives) + "♡".repeat(3-room.lives);
+    clearTimeout(skipTimer);
+    const pass = $("coopPass");
+    const mine = room.turn === session.playerId;
+    pass.hidden = room.status !== "playing";
+    pass.disabled = session.busy || (!mine && Date.now() < room.skipAt);
+    pass.textContent = mine ? "넘기기 ♥−1" : "친구 넘기기 ♥−1";
+    if (!mine && !pass.hidden && Date.now() < room.skipAt) {
+      skipTimer = setTimeout(()=>renderCoop(room),room.skipAt-Date.now()+100);
+    }
+  }
+
   function renderBattle(room) {
     if (!round?.multiplayer) return;
     const friend = opponent(room);
@@ -307,38 +361,50 @@
       $("cpuName").textContent = playerName(room,friend);
       round.friendProfile = friend.profile;
     }
+    if (room.coop) renderCoop(room);
     for (const entry of room.history.slice(round.used.size)) {
       const mine = entry.playerId === session.playerId;
-      addWord(entry.word,mine ? "player" : "cpu");
+      addWord(entry.word,mine || room.coop ? "player" : "cpu");
       round.attackPlayerId = entry.playerId;
-      round.attackTargetId = nextActive(room,entry.playerId);
+      round.attackTargetId = room.coop ? null : nextActive(room,entry.playerId);
       const speaker = room.players.find(player=>player.id===entry.playerId);
       $("log").lastElementChild.setAttribute("aria-label",playerName(room,speaker)+" "+entry.word);
       if (mine) round.count++;
     }
+    if (room.resetChain) round.previous = "";
     if (room.status === "finished") return finishBattle(room);
     if (room.players.find(player=>player.id===session.playerId)?.left) return exitBattle(false,false);
     const mine = room.turn === session.playerId;
     round.state = mine ? "player" : "cpu";
     if (round.previous) showPrompt(last(round.previous));
-    else $("prompt").textContent = "첫 단어를 써 봐";
+    else $("prompt").textContent = "첫 단어를 써 보세요";
     setLocks(!mine || session.busy);
     const current = room.players.find(player=>player.id===room.turn);
-    status(mine ? "네 차례야!" : (playerName(room,current) + "의 차례야."));
+    const hit = room.history.at(-1);
+    let bonus = "";
+    if (room.coop && room.lastPass === room.history.length) bonus = "차례 넘김 · 팀 ♥−1 · ";
+    else if (room.coop && room.resetChain && hit?.damage === 3) bonus = "한방 공격! 체력 −3 · ";
+    status(bonus + (mine ? "지금 단어를 이을 차례예요!" : (playerName(room,current) + " 님 차례예요.")));
   }
 
   function finishBattle(room) {
     if (!round || round.state === "finished") return;
     stopVoice();
     round.state = "finished";
-    const won = room.winner === session.playerId;
+    const won = room.coop ? room.winner === "team" : room.winner === session.playerId;
     const winner = room.players.find(player=>player.id===room.winner);
     round.winner = room.winner ? (won ? "player" : "cpu") : null;
     round.finishTime = performance.now();
     $("play").hidden = $("tools").hidden = true;
     $("result").hidden = false;
     $("resultTitle").textContent = room.winner ? playerName(room,winner) + " 승리!" : "무승부!";
-    $("summary").textContent = room.reason === "resign" ? "친구 배틀이 끝났어." : "끝말잇기 배틀 · 총 " + room.history.length + "개 단어";
+    $("summary").textContent = room.reason === "resign" ? "친구 배틀이 끝났어요." : "끝말잇기 배틀 · 총 " + room.history.length + "개 단어";
+    if (room.coop) {
+      $("resultTitle").textContent = won ? "함께 보스를 물리쳤어요!" : room.reason === "lives" ? "팀 하트를 다 썼어요" : "협동 전투 종료";
+      $("summary").textContent = room.reason === "resign" ? "두 명 이상이어야 함께 싸울 수 있어요." :
+        "함께 이은 단어 " + room.history.length + "개 · 한방 공격 " + room.history.filter(entry=>entry.damage===3).length + "번";
+      round.winner = won ? "player" : "cpu";
+    }
     $("gemReward").hidden = $("worldUnlock").hidden = true;
     status("");
     syncMusic();
@@ -354,28 +420,32 @@
     $("jumpFriendPoints").textContent = friend.score + "점 · " + friend.position + "칸";
     scheduleJumpVoxel();
     if (room.status === "finished") {
-      jumpMessage("친구와의 점프 월드가 끝났어. 혼자서 계속 점프할 수 있어.");
+      jumpMessage("친구와의 점프 월드가 끝났어요. 혼자서 계속 점프할 수 있어요.");
       leave(false);
     }
   }
 
-  async function playWord() {
+  async function playWord(pass = false) {
     const active = session;
-    if (!active || active.busy || active.room.turn !== active.playerId || active.room.status !== "playing") return;
+    if (!active || active.busy || active.room.status !== "playing") return;
+    if (active.room.turn !== active.playerId && !pass) return;
     const word = normalizeWord($("word").value);
-    if (!lexicon.has(word)) return rejectWord("명사 사전에서 찾을 수 없어. 다른 명사를 써 봐.");
-    if (round.used.has(word)) return rejectWord("이미 나온 단어야.");
-    if (round.previous && !allowedStarts(last(round.previous),round.language).includes(word[0])) return rejectWord("끝 글자로 시작해야 해.");
-    if (!round.previous && !replyCount(word)) return rejectWord("첫 명사는 친구가 이어 갈 수 있어야 해.");
+    if (!pass) {
+      if (!lexicon.has(word)) return rejectWord("명사 사전에서 찾을 수 없어요. 다른 명사를 써 보세요.");
+      if (round.used.has(word)) return rejectWord("이미 나온 단어예요.");
+      if (round.previous && !allowedStarts(last(round.previous),round.language).includes(word[0])) return rejectWord("끝 글자로 시작해야 해요.");
+      if (!round.previous && !replyCount(word)) return rejectWord("첫 단어는 친구가 이어 갈 수 있는 명사로 골라 주세요.");
+    }
     active.busy = true;
+    $("coopPass").disabled = true;
     stopVoice();
     setLocks(true);
-    status("친구에게 단어를 보내는 중…");
+    status(pass ? "차례를 넘기는 중…" : "친구에게 단어를 보내는 중…");
     try {
-      const data = await request("/" + active.room.id + "/action",{type:"word",word},active.token);
+      const data = await request("/" + active.room.id + "/action",{type:pass ? "pass" : "word",word,revision:active.room.revision},active.token);
       if (session !== active) return;
       $("word").value = "";
-      wordFeedback("right");
+      if (!pass) wordFeedback("right");
       applyRoom(data.room);
     } catch(error) {
       if (session !== active) return;
@@ -384,6 +454,7 @@
     } finally {
       active.busy = false;
       if (session === active && round?.state !== "finished") setLocks(active.room.turn !== active.playerId);
+      if (session === active && active.room.coop) renderCoop(active.room);
     }
   }
 
@@ -404,7 +475,7 @@
           if(error.room) applyRoom(error.room);
           if (attempt===2 || error.status===400) {
             if (active.room.players.find(player=>player.id===active.playerId)?.score >= update.score) return;
-            jumpMessage("친구에게 점수를 보내지 못했어. " + error.message,true);
+            jumpMessage("친구에게 점수를 보내지 못했어요. " + error.message,true);
             return;
           }
           await new Promise(resolve=>setTimeout(resolve,900));
@@ -443,6 +514,7 @@
       if (session === active && active.room.status === "waiting") renderLobby(active.room);
       if (session === active && active.room.status === "playing" && round?.multiplayer) {
         setLocks(active.room.turn !== active.playerId);
+        if (active.room.coop) renderCoop(active.room);
       }
     }
   }
@@ -462,6 +534,8 @@
     const active = session;
     session = null;
     clearTimeout(pollTimer);
+    clearTimeout(skipTimer);
+    $("coopHud").hidden = $("coopPass").hidden = true;
     persist();
     $("jumpFriendScore").hidden = true;
     $("jumpRestart").hidden = false;
@@ -473,6 +547,7 @@
   }
 
   function exitBattle(replay = false, notify = true) {
+    const mode = round?.coop ? "coop" : "battle";
     leave(notify);
     clearTimeout(timer);
     stopVoice();
@@ -480,10 +555,12 @@
     syncMusic();
     showMatch(false);
     showGameMenu("battle");
-    if (replay) openInvite("battle");
+    if (replay) openInvite(mode);
   }
 
   $("battleFriendInvite").addEventListener("click",()=>openInvite("battle"));
+  coopInvite.addEventListener("click",()=>openInvite("coop"));
+  $("coopPass").addEventListener("click",()=>playWord(true));
   $("jumpFriendInvite").addEventListener("click",()=>openInvite("jump"));
   $("jumpFriendRoom").addEventListener("click",()=>openInvite("jump"));
   $("friendClose").addEventListener("click",()=>dialog.close());
@@ -498,11 +575,11 @@
   $("friendCopy").addEventListener("click",async()=>{
     try { await navigator.clipboard.writeText($("friendLink").value); }
     catch { $("friendLink").select(); document.execCommand("copy"); }
-    $("friendStatus").textContent = "초대 링크를 복사했어!";
+    $("friendStatus").textContent = "초대 링크를 복사했어요!";
   });
   $("friendShare").addEventListener("click",async()=>{
     if (navigator.share) {
-      try { await navigator.share({title:"달리 끝말잇기",text:"친구와 같이 놀자!",url:$("friendLink").value}); }
+      try { await navigator.share({title:"달리 끝말잇기",text:session?.room.coop ? "같이 보스를 물리쳐요!" : "같이 놀아요!",url:$("friendLink").value}); }
       catch {}
     } else $("friendCopy").click();
   });
@@ -530,6 +607,7 @@
       } catch { try { sessionStorage.removeItem(storageKey); } catch {} }
     }
     if (invite && /^[a-zA-Z0-9_-]{12,128}$/.test(invite)) {
+      if (new URL(location.href).searchParams.get("coop") === "1") inviteMode = "coop";
       incomingRoom = invite;
       renderDialog();
       dialog.showModal();
