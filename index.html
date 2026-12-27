@@ -12679,7 +12679,7 @@ zookeeper zookeepers zoologist zoologists zoology zoom zooms zoophyte zoophytes 
 지릅 진수렁 쪽머리아픔 찌그렁 차이쨔 처마기슭 체것 층사귐 치마기슭 치미는아픔 친켠 콤뮨 턱슭 털갗 토니쿰 특수적인것 파늄 푸슭 프리머티니즘 한데부엌 허리아픔 헤도니즘 혈관성머리아픔 호쁘
 </script>
 <script src="voxel3d.js?v=20261227-pets"></script>
-<script src="voxel-scenes.js?v=20261227-pets"></script>
+<script src="voxel-scenes.js?v=20261227-wind"></script>
 <script>
 const koreanGameWords = [
   "꾼돈",
@@ -12871,7 +12871,7 @@ const petTypes = {
   rabbit:{name:"달토끼",group:"숲속",goal:"배틀 1승",available:w=>w.wins>=1},
   panda:{name:"판다",group:"숲속",goal:"배틀 3승",available:w=>w.wins>=3},
   elephant:{name:"코끼리",group:"숲속",goal:"몬스터 2종 격파",available:w=>w.defeated.length>=2},
-  penguin:{name:"펭귄",group:"물가",available:()=>true},
+  penguin:{name:"펭귄",group:"물가",wind:true,available:()=>true},
   turtle:{name:"바다거북",group:"물가",goal:"점프 최고 25점",available:w=>w.jumpBest>=25},
   seal:{name:"물범",group:"물가",goal:"점프 최고 100점",available:w=>w.jumpBest>=100},
   axolotl:{name:"아홀로틀",group:"물가",goal:"점프 최고 150점",available:w=>w.jumpBest>=150},
@@ -12890,6 +12890,15 @@ const petStage = xp => petThresholds.filter(n=>xp>=n).length;
 // activePet remains the leader so single-pet saves and battle skills keep working.
 function partyMembers(w) {
   return w.activePet ? [w.activePet,...w.companions] : [];
+}
+function hasWingWind(kind) {
+  return petTypes[kind]?.flying || petTypes[kind]?.wind;
+}
+function windCompanion() {
+  return partyMembers(wallet).find(kind=>hasWingWind(kind) && petStage(wallet.pets[kind])>=2);
+}
+function canGuard() {
+  return petStage(wallet.pets[wallet.activePet])>=2 && !hasWingWind(wallet.activePet);
 }
 function leadPet(w,id) {
   w.companions=partyMembers(w).filter(kind=>kind!==id);
@@ -13194,7 +13203,8 @@ function recordWin(amount) {
         const pet=petTypes[id];
         current.pets[id]=pet.flying ? 0 : 3;
         leadPet(current,id);
-        messages.push("새 펫 · "+pet.name+(pet.flying ? " 알! 점프 3번이나 배틀 1승으로 부화시켜 보세요." : "! 다음 배틀에서 한방 단어를 막아 줘요."));
+        messages.push("새 펫 · "+pet.name+(pet.flying ? " 알! 점프 3번이나 배틀 1승으로 부화시켜 보세요." :
+          hasWingWind(id) ? "! 다음 배틀에서 날개 바람을 써 보세요." : "! 다음 배틀에서 한방 단어를 막아 줘요."));
       } else {
         current.gems+=5;
         messages.push("펫을 모두 모으셨어요! 보너스 보석 +5개");
@@ -13225,9 +13235,11 @@ function gearUses(id) {
 function showGearRemaining() {
   const labels = Object.entries(items).filter(([id]) => gearInPlay(id))
     .map(([id,item]) => item.name + " " + gearUses(id) + "회");
-  if (round && round.state!=="finished" && !round.multiplayer && companionData().pet>=2) {
-    const type=petTypes[wallet.activePet];
-    labels.unshift(type.name+" · "+(type.flying ? "날개 바람" : "한방 방어")+(round.petUsed ? " 사용 완료" : " 1회"));
+  if (round && round.state!=="finished" && !round.multiplayer) {
+    const wind=windCompanion(), skills=[];
+    if (canGuard() && !round.windPet) skills.push(petTypes[wallet.activePet].name+" 한방 방어");
+    if (wind && !round.petBlocked) skills.push(petTypes[wind].name+" 날개 바람");
+    if (skills.length) labels.unshift(skills.join(" / ")+(round.petUsed ? " 사용 완료" : " · 총 1회"));
   }
   $("gearRemaining").hidden = labels.length === 0;
   $("gearRemaining").textContent = labels.length ? labels.join(" · ") : "";
@@ -14284,14 +14296,14 @@ function canUseSword() {
 }
 
 function canPrepareWind() {
-  return round && !round.multiplayer && companionData().pet>=2 && petTypes[wallet.activePet].flying;
+  return round && !round.multiplayer && !!windCompanion();
 }
 
 $("windSkill").addEventListener("click",()=>{
   if (!canPrepareWind() || round.state!=="player" || round.petUsed || round.skillPending) return;
   round.windReady = !round.windReady;
   showItemSkills();
-  status(round.windReady ? "날개 바람 준비! 단어를 맞히면 한 번 더 이을 수 있어요." : "날개 바람을 아껴 뒀어요.");
+  status(round.windReady ? petTypes[windCompanion()].name+"의 날개 바람 준비! 단어를 맞히면 한 번 더 이을 수 있어요." : "날개 바람을 아껴 뒀어요.");
   $("word").focus();
 });
 
@@ -14300,7 +14312,7 @@ function showItemSkills() {
   wind.hidden=!canPrepareWind();
   if (!wind.hidden) {
     wind.disabled=round.petUsed || round.state!=="player" || round.skillPending;
-    wind.textContent=round.petUsed ? "날개 바람 사용함" : round.windReady ? "바람 취소" : "날개 바람";
+    wind.textContent=round.petUsed ? "펫 기술 사용함" : round.windReady ? "바람 취소" : "날개 바람";
     wind.setAttribute("aria-pressed",String(!!round.windReady));
   }
   const sword = $("swordSkill");
@@ -14521,11 +14533,12 @@ $("turn").addEventListener("submit", event => {
   if (round.windReady && !round.petUsed && canPrepareWind() && available(last(word)).length) {
     round.petUsed=true;
     round.windReady=false;
+    round.windPet=windCompanion();
     round.windTime=performance.now();
     $("duel").classList.add("wind-away");
     playSound("flight",.7);
     showPrompt(last(word));
-    status("날개 바람! 몬스터가 날아갔어요. ‘"+word+"’에 한 번 더 이어 보세요!");
+    status(petTypes[round.windPet].name+"의 날개 바람! 몬스터가 날아갔어요. ‘"+word+"’에 한 번 더 이어 보세요!");
     setLocks(false);
     return;
   }
@@ -14553,7 +14566,7 @@ $("turn").addEventListener("submit", event => {
         : (defense ? round.blockedBossSpell ? "방패로 희귀 한방 단어를 막았어요! · ‘" + round.blockedBossSpell + "’ " : defense + " 덕분에 한방 단어를 막았어요! " : "") + "컴퓨터 답 · ‘" + reply + "’ · 이제 단어를 이어 보세요!");
     };
     const oneShot = answer && replyCount(answer)===0;
-    if (oneShot && !round.petUsed && companionData().pet>=2 && !petTypes[wallet.activePet].flying) {
+    if (oneShot && !round.multiplayer && !round.petUsed && canGuard()) {
       round.petUsed=true;
       round.petBlocked = answer;
       round.petGuardTime = performance.now();
@@ -15785,7 +15798,7 @@ function renderBattleVoxel(now) {
   VoxelScenes.battle(battleVoxelView,{
     width:canvas.clientWidth,height:canvas.clientHeight,world:round.background,
     ...(!round.multiplayer ? companionData() : {}),coop:round.coop,
-    windAge:round.windTime!=null ? now-round.windTime : Infinity,
+    windPet:round.windPet,windAge:round.windTime!=null ? now-round.windTime : Infinity,
     returnAge:round.returnTime!=null && !round.winner ? now-round.returnTime : Infinity,
     petGuardAge:round.petGuardTime ? now-round.petGuardTime : Infinity,
     floor:worlds[round.background].floor,player:battleVoxelPlayer(),
@@ -15964,7 +15977,7 @@ if (window.Voxel3D && window.VoxelScenes) {
 }
 </script>
 <script src="house.js?v=20261226"></script>
-<script src="adventure.js?v=20261227-pets"></script>
+<script src="adventure.js?v=20261227-wind"></script>
 <script src="qrcode.min.js?v=2.0.4"></script>
 <script src="multiplayer.js?v=20261227-qr"></script>
 </body>

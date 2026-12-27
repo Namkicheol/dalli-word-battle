@@ -107,8 +107,8 @@
         VoxelScenes.petPortrait(new Voxel3D.View(c,{yaw:.08,pitch:.12}),kind);
       }
     }
-    const skill=type.flying ? "날개 바람으로 한 번 더 이어요." : "한방 단어를 막아 줘요.";
-    detail.textContent=(stage===1 ? "알에서 깨어나면 " : "")+"혼자 하는 배틀에서 대표 펫이 한 판에 한 번 "+skill;
+    const skill=hasWingWind(id) ? "함께 다니면 날개 바람으로 한 번 더 이을 수 있어요." : "대표 펫으로 정하면 한방 단어를 막아 줘요.";
+    detail.textContent=(stage===1 ? "알에서 깨어난 뒤 " : "")+skill+" 혼자 하는 배틀에서 펫 기술은 모두 합쳐 한 판에 한 번이에요.";
     if (locked) {
       if (id==="dragon") detail.textContent="던전 드래곤을 이기면 아직 없는 펫 중 한 마리를 무작위로 받아요. "+detail.textContent;
       return;

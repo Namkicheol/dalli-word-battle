@@ -494,7 +494,12 @@
         block(s*.23,1.44,.525,.13,.19,.045,"#263a4a");
         block(s*.21,1.49,.55,.05,.055,.02,"#ffffff");
         block(s*.32,.1,.23,.35,.2,.54,"#e99839","#ffca69");
+        const flipper=scene.boxes.length;
         block(s*(.56+sway),.76,-.04,.2,.7,.49,"#344b64","#58748b");
+        if (windAge<650) {
+          const angle=(1+Math.sin(windAge*Math.PI/110))*.96;
+          rotateBoxes(scene,flipper,rotation(x+s*.55*size,y+1.06*size,z,0,s*angle));
+        }
         block(s*.36,1.2,.525,.12,.08,.03,"#f3b3aa");
       }
       return;
@@ -746,7 +751,7 @@
   }
 
   // Keep large parties clear of the island words. Extra pets follow on little clouds.
-  function followPlayer(scene,followers,x,y,z,unit,time,mounted) {
+  function followPlayer(scene,followers,x,y,z,unit,time,mounted,windPet,windAge,windTarget) {
     const count=followers.length;
     for (let i=0;i<count;i++) {
       const {kind,stage}=followers[i];
@@ -769,13 +774,17 @@
         dz=1.02-.1*Math.abs(slot);
       }
       if (mounted && count<=2) {dx=i===0?-1.6:1.6; dz=.32;}
-      petModel(scene,x+dx*unit,y+height*unit,z+dz*unit,unit*size,stage,phase,false,kind,Infinity);
+      const px=x+dx*unit, py=y+height*unit, pz=z+dz*unit;
+      const age=windPet===kind ? windAge : Infinity;
+      petModel(scene,px,py,pz,unit*size,stage,phase,false,kind,age);
+      if (age<650) gust(scene,px,py+unit*size,pz,windTarget,age);
     }
   }
 
-  function adventurer(scene,avatar,x,y,z,scale,depth,{pet,petKind,followers=[],riding,legendary,time,guard=Infinity,arms=0,fly=false,windAge=Infinity,windTarget}) {
+  function adventurer(scene,avatar,x,y,z,scale,depth,{pet,petKind,followers=[],riding,legendary,time,guard=Infinity,arms=0,fly=false,windPet=petKind,windAge=Infinity,windTarget}) {
     const unit = scale/.095;
-    followPlayer(scene,followers,x,y,z,unit,time,riding);
+    followPlayer(scene,followers,x,y,z,unit,time,riding,windPet,windAge,windTarget);
+    if (windPet!==petKind) windAge=Infinity;
     if (riding && canRide(pet,petKind)) {
       const size = unit*1.03;
       y += (.34+.11*Math.sin(time*3.4))*unit;
@@ -925,7 +934,7 @@
     }
   }
 
-  function battle(view,{width,height,world,floor,player,monster,playerLift=0,cpuLift=0,attack,feedback,winner,now=0,motion=true,friend=false,participants,attackPlayerId,attackTargetId,winAge=now,pet=0,petKind="dragon",followers=[],riding=false,legendary="",petGuardAge=Infinity,coop=false,windAge=Infinity,returnAge=Infinity}) {
+  function battle(view,{width,height,world,floor,player,monster,playerLift=0,cpuLift=0,attack,feedback,winner,now=0,motion=true,friend=false,participants,attackPlayerId,attackTargetId,winAge=now,pet=0,petKind="dragon",followers=[],riding=false,legendary="",petGuardAge=Infinity,coop=false,windPet,windAge=Infinity,returnAge=Infinity}) {
     const group = participants?.length ? participants.slice(0,4) : null;
     if (!width || !height || (!group && (!player || (!monster && world!==8 && world!==7)))) return;
     const scene = makeScene();
@@ -1026,7 +1035,7 @@
       const fly = won && canFly(player) && !mounted;
       const pose = (fly || (won && mounted)) ? flightPose(-spread) : {x:-spread,y:playerY,z:.1};
       const head = adventurer(scene,player,pose.x,pose.y,pose.z,pScale,.92,{
-        pet,petKind,followers,riding:mounted,legendary,time,guard:petGuardAge,fly,windAge:gustAge,windTarget:spread
+        pet,petKind,followers,riding:mounted,legendary,time,guard:petGuardAge,fly,windPet,windAge:gustAge,windTarget:spread
       });
       if (won && legendary!=="crown") crown(pose.x,head,pose.z+(mounted ? -.42 : player.kind==="dragon" ? .28 : 0),player.kind==="dragon");
       if (away) {
