@@ -8,6 +8,7 @@ const assetTypes = {
   "index.html":"text/html; charset=utf-8",
   "voxel3d.js":"text/javascript; charset=utf-8",
   "voxel-scenes.js":"text/javascript; charset=utf-8",
+  "qrcode.min.js":"text/javascript; charset=utf-8",
   "multiplayer.js":"text/javascript; charset=utf-8",
   "adventure.js":"text/javascript; charset=utf-8",
   "house.js":"text/javascript; charset=utf-8",

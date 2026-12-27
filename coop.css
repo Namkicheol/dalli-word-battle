@@ -48,3 +48,27 @@
 #tools:has(#coopPass:not([hidden])){gap:4px}
 #tools:has(#coopPass:not([hidden])) button{padding-inline:6px;font-size:clamp(.75rem,3.2vw,.94rem)}
 .keyboard-open #coopHud{padding:2px 5px;gap:2px 6px;font-size:.7rem}
+
+#friendDialog{max-height:94dvh;overscroll-behavior:contain}
+#friendDialog .shop-heading{position:sticky;top:0;background:#182719;z-index:1}
+#friendStatus{margin:9px 0}
+#friendQrBox{display:flex;align-items:center;gap:14px;margin:12px 0;color:#d2edbb;word-break:keep-all}
+#friendQr{display:block;width:min(46vw,188px);height:auto;flex:none;image-rendering:pixelated}
+#friendQrBox figcaption{font-size:.9rem;font-weight:700}
+#friendLink{margin-top:4px}
+#friendLeave{margin-top:12px}
+@media(min-width:700px) and (orientation:landscape){
+  #friendDialog[open]:has(#friendShareArea:not([hidden])){width:min(820px,96vw);max-width:none;display:grid;grid-template-columns:1fr 1fr;column-gap:20px;align-content:start;align-items:start}
+  #friendDialog:has(#friendShareArea:not([hidden])) > :not(#friendShareArea){grid-column:1}
+  #friendShareArea{grid-column:2;grid-row:1/9}
+  #friendQrBox{margin:8px 0}
+  #friendQr{width:clamp(138px,38dvh,196px)}
+  #friendDialog .friend-buttons{gap:6px}
+}
+@media(max-width:699px){
+  #friendDialog{padding:12px}
+  #friendDialog .friend-buttons{gap:6px}
+  #friendLobby li{padding:4px 6px}
+  #friendDialog .pixel{padding:6px;min-height:42px}
+  #friendDialog #coopRules{font-size:.81rem;margin:6px 0;line-height:1.4}
+}

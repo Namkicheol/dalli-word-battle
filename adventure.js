@@ -11,7 +11,9 @@
       <canvas id="advPreview" tabindex="0" aria-label="손가락으로 돌려 보기"></canvas>
       <button id="advRotate" class="flat">↻ 돌리기</button>
     </div>
+    <nav id="petGroups" aria-label="펫 종류" hidden></nav>
     <div id="advList"></div>
+    <div id="petTeam" hidden></div>
     <div id="advDetails" aria-live="polite"></div>
     <div id="advActions"></div>
     <section id="advFiles" hidden>
@@ -30,6 +32,7 @@
   const titles = {pets:"펫 키우기",book:"몬스터 도감",legend:"레벨과 전설 장비",files:"기록 옮기기"};
   const model = ()=>voxelPlayer(avatarProfile.colors || avatarDefault);
   const owned = id=>Object.hasOwn(wallet.pets,id);
+  const groups = [...new Set(Object.values(petTypes).map(p=>p.group))];
   const stages = ["","알","아기","청소년","어른"];
 
   function draw(now=performance.now()) {
@@ -40,11 +43,12 @@
       VoxelScenes.specimen(view,{...opts,world:selected,monster:voxelMonsters[worlds[selected].sprite]});
     } else {
       const pair = companionData();
-      if (page==="pets") {
+      if (page==="pets" && !partyMembers(wallet).includes(selected)) {
+        pair.followers = [];
         pair.petKind = selected;
         pair.pet = owned(selected) ? petStage(wallet.pets[selected]) : 2;
-        pair.riding = selected===wallet.activePet && pair.riding;
-      } else pair.legendary = selected;
+        pair.riding = false;
+      } else if (page==="legend") pair.legendary = selected;
       VoxelScenes.companion(view,{...opts,...pair,player:model()});
     }
   }
@@ -66,6 +70,72 @@
     b.append(caption);
     b.setAttribute("aria-pressed",String(selected===id));
     b.classList.toggle("adv-locked",locked);
+    return b;
+  }
+
+  function showPets(progress,detail) {
+    const id=selected, type=petTypes[id], stage=petStage(wallet.pets[id]);
+    const active=wallet.activePet===id, team=partyMembers(wallet), together=team.includes(id);
+    const locked=!owned(id) && !type.available(wallet);
+    const next=petThresholds[stage];
+    const state=owned(id) ? stages[stage]+(next ? " · 성장 "+wallet.pets[id]+"/"+next : " · 성장 완료")
+      : locked ? type.goal : type.flying ? "알을 받을 수 있어요!" : "바로 데려올 수 있어요!";
+    progress.textContent=type.name+" · "+state;
+    $("petTeam").textContent=team.length ? "함께 모험 중 "+team.length+"마리 · 대표 "+petTypes[wallet.activePet].name : "여러 마리를 함께 데려갈 수 있어요!";
+    $("petGroups").replaceChildren();
+    for (const group of groups) {
+      const ids=Object.keys(petTypes).filter(kind=>petTypes[kind].group===group);
+      const tab=button("petGroups",group,()=>{
+        selected=ids.includes(wallet.activePet) ? wallet.activePet : ids[0];
+        refresh();
+      });
+      tab.setAttribute("aria-pressed",String(group===type.group));
+      const count=document.createElement("small");
+      count.textContent=ids.filter(owned).length+"/"+ids.length;
+      tab.append(count);
+      if (group!==type.group) continue;
+      for (const kind of ids) {
+        const p=petTypes[kind];
+        const status=kind===wallet.activePet ? "대표 펫" : team.includes(kind) ? "동행 중" :
+          owned(kind) ? "쉬는 중" : p.available(wallet) ? "데려오기" : "잠김";
+        const card=pick(kind,p.name,status,status==="잠김");
+        card.dataset.pet=kind;
+        if (team.includes(kind)) card.classList.add("with-player");
+        const c=document.createElement("canvas");
+        c.setAttribute("aria-hidden","true");
+        card.prepend(c);
+        VoxelScenes.petPortrait(new Voxel3D.View(c,{yaw:.08,pitch:.12}),kind);
+      }
+    }
+    const skill=type.flying ? "날개 바람으로 한 번 더 이어요." : "한방 단어를 막아 줘요.";
+    detail.textContent=(stage===1 ? "알에서 깨어나면 " : "")+"혼자 하는 배틀에서 대표 펫이 한 판에 한 번 "+skill;
+    if (locked) {
+      if (id==="dragon") detail.textContent="던전 드래곤을 이기면 아직 없는 펫 중 한 마리를 무작위로 받아요. "+detail.textContent;
+      return;
+    }
+    if (stage<4) detail.textContent+=" 동행하는 펫은 배틀 1승에 3점, 점프 1번에 1점씩 자라요.";
+    if (type.flying && stage<4) detail.textContent+=" 다 자라면 타고 날 수 있어요.";
+    if (!together) {
+      button("advActions",owned(id)?"함께 모험하기":type.flying?"알 데려오기":"무료로 데려오기",()=>changeWallet(w=>{
+        if (partyMembers(w).includes(id) || (!Object.hasOwn(w.pets,id) && !type.available(w))) return;
+        w.pets[id] ??= type.flying ? 0 : 3;
+        if (w.activePet) w.companions.push(id);
+        else leadPet(w,id);
+      }),"pixel");
+      return;
+    }
+    if (!active) button("advActions","대표로 정하기",()=>changeWallet(w=>{
+      if (w.companions.includes(id)) leadPet(w,id);
+    }),"pixel");
+    else if (type.flying && stage===4) button("advActions",wallet.riding?"등에서 내리기":"등에 타고 날기",()=>changeWallet(w=>{
+      if (w.activePet===id) w.riding=!w.riding;
+    }),"pixel");
+    button("advActions","집에서 쉬게 하기",()=>changeWallet(w=>{
+      if (w.activePet===id) {
+        w.activePet=w.companions.shift() || "";
+        w.riding=false;
+      } else w.companions=w.companions.filter(kind=>kind!==id);
+    }));
   }
   function refresh() {
     if (!panel.open || page==="files") return;
@@ -73,29 +143,7 @@
     $("advList").replaceChildren(); $("advActions").replaceChildren();
     $("advStage").hidden=false;
     if (page==="pets") {
-      const type=petTypes[selected], xp=wallet.pets[selected], stage=petStage(xp);
-      const next=petThresholds[stage];
-      const active=wallet.activePet===selected;
-      progress.textContent=owned(selected) ? type.name+" · "+stages[stage]+(next ? " · 성장 "+xp+"/"+next : " · 성장 완료") : type.name+" · "+type.goal;
-      for (const [id,p] of Object.entries(petTypes)) {
-        pick(id,p.name,id===wallet.activePet ? "함께 모험 중" : owned(id) ? stages[petStage(wallet.pets[id])] : p.available(wallet) ? "데려오기" : "잠김",!owned(id) && !p.available(wallet));
-      }
-      detail.textContent=(stage===1 ? "알에서 깨어나면 " : "")+"혼자 하는 배틀에서 한 판에 한 번, "+
-        (type.flying ? "날개 바람으로 상대를 날려 보내고 한 번 더 이을 수 있어요." : "방패보다 먼저 한방 단어를 막아 줘요.")+
-        (stage<4 ? " 함께 배틀에서 이기면 성장 점수가 3점, 점프에 성공하면 1점 올라요." : "")+
-        (type.flying ? " 다 자라면 등에 타고 날 수 있어요." : "");
-      if (!owned(selected) && !type.available(wallet)) detail.textContent=(selected==="dragon" ? "던전 드래곤을 이길 때마다 아직 없는 펫 한 마리를 무작위로 받아요. " : type.goal+" 달성 후 만날 수 있어요. ")+detail.textContent;
-      else if (!active) {
-        const id=selected;
-        button("advActions",owned(id)?"함께 모험하기":type.flying?"알 데려오기":"무료로 데려오기",()=>changeWallet(w=>{
-          if (!Object.hasOwn(w.pets,id) && !type.available(w)) return;
-          w.pets[id] ??= type.flying ? 0 : 3;
-          w.activePet=id;w.riding=false;
-        }),"pixel");
-      } else {
-        if (type.flying && stage===4) button("advActions",wallet.riding?"등에서 내리기":"등에 타고 날기",()=>changeWallet(w=>{w.riding=!w.riding;}),"pixel");
-        button("advActions","집에서 쉬게 하기",()=>changeWallet(w=>{w.activePet="";w.riding=false;}));
-      }
+      showPets(progress,detail);
     } else if (page==="book") {
       const found=wallet.defeated.includes(selected);
       progress.textContent="발견한 몬스터 "+wallet.defeated.length+" / "+worlds.length;
@@ -108,7 +156,7 @@
       progress.textContent="레벨 "+lv+" · 누적 "+wallet.wins+"승 · 다음 레벨까지 "+(3-wallet.wins%3)+"승";
       for (const [id,item] of Object.entries(legends)) pick(id,item.name,wallet.legendary===id ? "장착 중" : "레벨 "+item.level+(lv>=item.level?" · 획득":" 해금"),lv<item.level);
       const gear=legends[selected];
-      const needed=(gear.level-1)*3-wallet.wins;
+      const needed=(gear.level-wallet.levelBase)*3-wallet.wins;
       detail.textContent=needed>0 ? gear.name+" 미리 보기 · "+needed+"승만 더 하면 받을 수 있어요!" : "한 번 얻은 전설 장비는 언제든 다시 쓸 수 있어요.";
       if (needed<=0) {
         const id=selected;
@@ -126,6 +174,8 @@
     $("word").blur();$("jumpInput").blur();stopVoice();
     $("advTitle").textContent=titles[tab];
     $("advFiles").hidden=tab!=="files";
+    $("petGroups").hidden=$("petTeam").hidden=tab!=="pets";
+    panel.dataset.page=tab;
     for(const id of ["advStage","advProgress","advList","advDetails","advActions"]) $(id).hidden=tab==="files";
     $("advFile").value=""; $("advFileStatus").textContent="";$("advImport").hidden=true;
     $("advList").dataset.page=tab;
@@ -161,6 +211,28 @@
     a.href=URL.createObjectURL(file);a.download=file.name;
     document.body.append(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  };
+  $("resetGame").onclick=()=>{
+    $("resetError").hidden=true;
+    $("resetDialog").showModal();
+  };
+  $("resetCancel").onclick=()=>$("resetDialog").close();
+  $("resetBackup").onclick=()=>$("advExport").click();
+  $("resetConfirm").onclick=async()=>{
+    const reset=()=>{
+      for (const key of [legacyGemKey,avatarKey,walletKey]) localStorage.removeItem(key);
+      window.Multiplayer?.leave(false);
+      location.reload();
+    };
+    $("resetConfirm").disabled=true;
+    try {
+      if (navigator.locks) await navigator.locks.request(legacyGemKey,reset);
+      else reset();
+    } catch {
+      $("resetError").textContent="초기화를 마치지 못했어요. 이 기기의 저장 설정을 확인해 주세요.";
+      $("resetError").hidden=false;
+      $("resetConfirm").disabled=false;
+    }
   };
   $("advShare").hidden=!navigator.canShare?.({files:[new File(["{}"],"save.json",{type:"application/json"})]});
   $("advShare").onclick=async()=>{

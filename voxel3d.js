@@ -138,13 +138,16 @@
         // Cull only boxes wholly on the same side of the viewport.
         if (points.every(p => p.x < -1) || points.every(p => p.x > this.width+1) ||
             points.every(p => p.y < -1) || points.every(p => p.y > this.height+1)) continue;
+        // Keep small facial details in front of their wide base when viewed at an angle.
+        const detailDepth = box.faceCenter!=null && camera[2]>.2
+          ? Math.max(0,(box.faceCenter-box.x)*camera[0]) : 0;
         for (const face of boxFaces) {
           if (!(mask&face.mask)) continue;
           const color = box[face.color] || (face.normal[0] !== 0 && box.side) || box.color;
           const factor = box.softLight ? ({left:.94,right:.89,back:.96}[face.color] ?? face.shade) : face.shade;
           const push = (vertices, material) => polygons.push({
             points:vertices,
-            depth:vertices.reduce((total,p) => total+p.depth,0)/4,
+            depth:vertices.reduce((total,p) => total+p.depth,0)/4+detailDepth,
             color:shaded(material,factor)
           });
           const strips = box[face.color+"Strips"];

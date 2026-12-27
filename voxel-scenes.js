@@ -395,10 +395,251 @@
     }
   }
 
+  const eggSpots = {
+    dragon:["#16bfae","#72f3d1"],griffin:["#d38836","#ffeac2"],
+    owl:["#99635d","#edab57"],pegasus:["#aa83d8","#ec9db8"],
+    phoenix:["#ef482d","#ff9a2b"],skywhale:["#5389d5","#4acee1"]
+  };
+
   // Local units keep the hatchling, flying mount and jump companion in proportion.
   function petModel(scene,x,y,z,size,stage,time,mounted,kind,windAge) {
-    const block = (dx,dy,dz,w,h,d,color,top) =>
+    const block = (dx,dy,dz,w,h,d,color,top) => {
       scene.cube(x+dx*size,y+dy*size,z+dz*size,w*size,h*size,d*size,color,top);
+      if (d<=.12 && dz>.22) scene.boxes.at(-1).faceCenter=x;
+    };
+    if (kind==="corgi") {
+      const fur="#d88743", light="#fff1d5", dark="#553d36";
+      block(0,.57,-.14,.96,.66,1.48,fur,"#f3ab60");
+      block(0,.9,.52,1.04,.76,.81,fur,"#f3ab60");
+      block(0,.81,.94,.77,.32,.16,light);
+      block(0,.86,1.045,.17,.11,.07,dark);
+      block(0,1.1,.945,.15,.31,.07,light);
+      for (const s of [-1,1]) {
+        block(s*.38,1.43,.46,.3,.44,.3,fur);
+        block(s*.38,1.46,.625,.15,.24,.045,"#eaa197");
+        block(s*.29,1.03,.94,.14,.18,.05,dark);
+        block(s*.27,1.08,.975,.055,.055,.025,"#ffffff");
+        for (const leg of [-.63,.44]) {
+          block(s*.34,.21,leg,.3,.4,.36,fur);
+          block(s*.34,.1,leg+.05,.32,.18,.4,light);
+        }
+      }
+      block(.1+Math.sin(time*5)*.08,.79,-.95,.27,.23,.24,light);
+      return;
+    }
+    if (kind==="rabbit") {
+      const fur="#e8e4f5", light="#fff9ff", pink="#eeb2c9";
+      block(0,.57,-.1,.83,.76,1.04,fur,light);
+      block(0,1.12,.38,.98,.77,.77,light);
+      block(0,.97,.79,.46,.23,.13,fur,light);
+      block(0,1.05,.875,.13,.09,.045,pink);
+      for (const s of [-1,1]) {
+        const sway=Math.sin(time*2+s)*.035;
+        block(s*.29+sway,1.8,.3,.25,.69,.23,fur,light);
+        block(s*.29+sway,1.81,.43,.12,.45,.035,pink);
+        block(s*.3,1.18,.785,.13,.19,.045,"#4b4561");
+        block(s*.28,1.23,.815,.05,.055,.025,"#ffffff");
+        block(s*.3,.19,-.36,.3,.36,.45,fur);
+        block(s*.31,.1,.39,.32,.19,.49,light);
+      }
+      block(.12+Math.sin(time*3)*.035,.53,-.75,.33,.34,.31,light);
+      return;
+    }
+    if (kind==="panda") {
+      const black="#303640", white="#f8f6ec";
+      block(0,.63,-.1,.99,.83,1.24,white);
+      block(0,.66,.38,1.01,.7,.43,black);
+      block(0,1.19,.5,1.09,.82,.79,white);
+      block(0,1.05,.93,.44,.25,.15,white);
+      block(0,1.13,1.025,.17,.1,.06,black);
+      for (const s of [-1,1]) {
+        block(s*.4,1.68,.43,.3,.29,.3,black);
+        block(s*.32,1.24,.91,.28,.32,.06,black);
+        block(s*.32,1.27,.95,.11,.14,.035,"#ffffff");
+        block(s*.31,1.29,.973,.055,.07,.02,"#29303a");
+        for (const leg of [-.49,.4]) block(s*.37,.23,leg,.33,.46,.41,black);
+      }
+      block(.1+Math.sin(time*3)*.025,.63,-.79,.23,.23,.2,white);
+      return;
+    }
+    if (kind==="elephant") {
+      const skin="#9daebc", light="#c8d3d7", pink="#dcaeb3";
+      block(0,.66,-.13,1.02,.91,1.31,skin,light);
+      block(0,1.15,.51,.96,.83,.79,skin,light);
+      for (const s of [-1,1]) {
+        block(s*.58,1.17,.41,.34,.7,.32,skin,light);
+        block(s*.61,1.16,.59,.2,.48,.045,pink);
+        block(s*.3,1.28,.92,.13,.18,.05,"#384853");
+        block(s*.28,1.33,.955,.055,.055,.025,"#ffffff");
+        for (const leg of [-.52,.4]) {
+          block(s*.37,.27,leg,.31,.54,.37,skin,light);
+          block(s*.37,.08,leg+.06,.32,.12,.39,light);
+        }
+      }
+      const sway=Math.sin(time*2.5)*.055;
+      block(sway,.96,1,.26,.43,.23,skin,light);
+      block(sway,.75,1.08,.25,.24,.26,skin,light);
+      block(sway,.66,1.19,.26,.17,.26,skin,light);
+      block(Math.sin(time*3)*.08,.67,-.88,.1,.34,.1,skin);
+      return;
+    }
+    if (kind==="penguin") {
+      const sway=Math.sin(time*3)*.035;
+      block(0,.72,0,.96,1.14,.82,"#293f59","#49657b");
+      block(0,1.38,.08,.91,.75,.79,"#293f59","#49657b");
+      block(0,.7,.435,.69,.84,.08,"#f8f1df");
+      block(0,1.29,.485,.7,.52,.055,"#f8f1df");
+      block(0,1.18,.59,.26,.14,.2,"#ed9c38","#ffc35d");
+      for (const s of [-1,1]) {
+        block(s*.23,1.44,.525,.13,.19,.045,"#263a4a");
+        block(s*.21,1.49,.55,.05,.055,.02,"#ffffff");
+        block(s*.32,.1,.23,.35,.2,.54,"#e99839","#ffca69");
+        block(s*(.56+sway),.76,-.04,.2,.7,.49,"#344b64","#58748b");
+        block(s*.36,1.2,.525,.12,.08,.03,"#f3b3aa");
+      }
+      return;
+    }
+    if (kind==="turtle") {
+      const nod=Math.sin(time*2.5)*.035;
+      block(0,.48,-.16,1.1,.58,1.4,"#527e56","#84a96a");
+      block(0,.76,-.16,.9,.19,1.16,"#6e9b5e","#add083");
+      block(0,.87,-.16,.5,.08,.7,"#a3c779","#c8e69a");
+      block(0,.31,-.13,.91,.18,1.27,"#dfc991");
+      block(0,.56+nod,.73,.7,.53,.66,"#83c6a0","#b6e4b6");
+      block(0,.45+nod,1.08,.54,.22,.16,"#a7dcaf");
+      for (const s of [-1,1]) {
+        block(s*.23,.67+nod,1.07,.13,.18,.05,"#234d4b");
+        block(s*.21,.72+nod,1.1,.05,.05,.02,"#ffffff");
+        block(s*.22,.44+nod,1.17,.06,.05,.025,"#508e78");
+        block(s*.58,.15,.4,.42,.3,.49,"#79bd92","#a9daa6");
+        block(s*.58,.14,-.64,.37,.28,.4,"#79bd92","#a9daa6");
+        block(s*.34,.79,-.16,.07,.06,.86,"#527e56");
+      }
+      block(0,.78,-.16,.72,.06,.07,"#527e56");
+      block(0,.26,-.99,.2,.19,.3,"#79bd92");
+      return;
+    }
+    if (kind==="seal") {
+      const wiggle=Math.sin(time*3)*.045;
+      block(0,.43,-.12,.98,.72,1.38,"#8cacc0","#bad2dd");
+      block(0,.51,.55,.82,.72,.72,"#a6c5d3","#d4e5e9");
+      block(0,.32,.91,.65,.32,.18,"#e5ece7");
+      block(0,.49,1.02,.17,.11,.08,"#42586a");
+      block(0,.35,1.03,.055,.12,.04,"#6c8190");
+      for (const s of [-1,1]) {
+        block(s*.27,.67,.915,.16,.21,.05,"#304b60");
+        block(s*.245,.73,.947,.06,.06,.02,"#ffffff");
+        block(s*.29,.42,1.015,.19,.055,.025,"#a4b9bc");
+        block(s*(.57+wiggle),.15,-.02,.39,.19,.56,"#82a5b8","#b5ced9");
+        block(s*.27,.14,-.91,.49,.18,.43,"#82a5b8","#b5ced9");
+      }
+      return;
+    }
+    if (kind==="axolotl") {
+      const flutter=Math.sin(time*4)*.04;
+      block(0,.43,-.22,.81,.56,1.24,"#f3aeb9","#ffd3d4");
+      block(0,.66,.53,1.02,.61,.75,"#ffc8cd","#ffe2df");
+      block(0,.49,.92,.72,.2,.1,"#ffe2df");
+      block(0,.49,.982,.18,.035,.025,"#b96980");
+      for (const s of [-1,1]) {
+        block(s*.29,.75,.93,.13,.17,.05,"#604654");
+        block(s*.27,.8,.96,.05,.05,.02,"#ffffff");
+        block(s*.39,.58,.94,.13,.07,.025,"#ef91a5");
+        block(s*.32,.16,.38,.22,.32,.31,"#f3aeb9","#ffd3d4");
+        block(s*.32,.16,-.6,.22,.32,.31,"#f3aeb9","#ffd3d4");
+        for (let i=0;i<3;i++) {
+          block(s*(.59+i*.1),.63+i*.17+flutter,.4-i*.12,.24,.1,.12,"#e77d9c","#ffaac0");
+          block(s*(.69+i*.1),.7+i*.17+flutter,.4-i*.12,.1,.2,.13,"#ef91ab");
+        }
+      }
+      block(0,.39,-.97,.48,.37,.39,"#f3aeb9","#ffd3d4");
+      block(Math.sin(time*3)*.09,.42,-1.23,.25,.36,.23,"#f8bac5","#ffd9d9");
+      return;
+    }
+    if (stage>=2 && ["phoenix","pegasus","owl","skywhale"].includes(kind)) {
+      const adult=stage===4, face=stage===2 ? 1.13 : 1;
+      const wave=windAge<650 ? 1.72*Math.sin(windAge*Math.PI/135) : Math.sin(time*(adult ? 5 : 8));
+      const phoenix=kind==="phoenix", pegasus=kind==="pegasus", owl=kind==="owl", whale=kind==="skywhale";
+      const body=phoenix ? "#e55b38" : pegasus ? "#e7e7ff" : owl ? "#a97b61" : "#779ed3";
+      const light=phoenix ? "#ffc45a" : pegasus ? "#ffffff" : owl ? "#f5d5a7" : "#c6eaf2";
+      const dark=phoenix ? "#a83f46" : pegasus ? "#a99bd6" : owl ? "#694c55" : "#4e739f";
+      if (whale) {
+        block(0,.76,-.13,1.25,.91,1.85,body,light);
+        block(0,.54,.16,1.08,.3,1.47,light);
+        block(0,.88,.91,1.33,.74,.65,body,light);
+        block(0,.62,1.245,1.04,.2,.08,light);
+        for (const s of [-1,1]) {
+          block(s*.4,1.02,1.247,.18,.2,.05,"#283e69");
+          block(s*.37,1.08,1.28,.07,.07,.025,"#ffffff");
+          block(s*.51,.73,1.255,.14,.07,.03,"#eea9ba");
+          const first=scene.boxes.length;
+          block(s*.88,.68,-.12,.62,.16,.53,body,light);
+          block(s*1.2,.64,-.23,.35,.13,.38,light);
+          rotateBoxes(scene,first,rotation(x+s*.58*size,y+.69*size,z-.12*size,0,s*(.16+.35*wave)));
+          block(s*.28,.53,-1.2,.57,.14,.43,body,light);
+        }
+        block(0,.7,-1.02,.47,.38,.46,body);
+        block(0,1.27,-.32,.16,.09,.2,"#e9fcff");
+        block(-.12,1.43,-.33,.12,.23,.12,"#c6f5ff");
+        block(.12,1.47,-.33,.12,.31,.12,"#c6f5ff");
+      } else {
+        block(0,.75,-.14,owl ? 1.08 : .91,.87,owl ? 1.2 : 1.53,body,light);
+        block(0,1.35,.63,(owl ? 1.2 : .91)*face,owl ? 1.04 : .83,.79,body,light);
+        if (owl) {
+          for (const s of [-1,1]) {
+            block(s*.29,1.39,1.045,.49,.57,.07,light);
+            block(s*.29,1.43,1.09,.21,.25,.05,"#3b344b");
+            block(s*.25,1.5,1.12,.08,.08,.03,"#ffffff");
+            block(s*.46,1.94,.56,.22,.24,.28,dark);
+          }
+          block(0,1.17,1.12,.2,.19,.18,"#e9a64b");
+          block(0,.73,.52,.66,.43,.1,light);
+        } else {
+          block(0,1.17,1.13,pegasus ? .66 : .49,.31,.38,light);
+          block(0,1.1,1.35,pegasus ? .38 : .23,.12,.1,pegasus ? "#d9adc8" : "#e99b35");
+          for (const s of [-1,1]) {
+            block(s*.27*face,1.47,1.045,.17,.23,.05,"#344366");
+            block(s*.25*face,1.53,1.08,.07,.07,.025,"#ffffff");
+            block(s*.35,1.85,.59,.19,.3,.22,pegasus ? body : light);
+            if (pegasus) block(s*.35,1.87,.72,.1,.17,.04,"#f4b8d3");
+          }
+          if (phoenix) {
+            block(0,2.04,.52,.19,.38,.2,"#ff9c38");
+            block(-.15,1.99,.44,.14,.27,.18,"#ffe277");
+          } else {
+            block(0,1.9,.38,.27,.22,.45,"#c5a7ec");
+            block(0,1.72,.16,.25,.28,.38,"#f6b8d7");
+          }
+        }
+        for (const s of [-1,1]) {
+          if (pegasus) {
+            for (const leg of [-.61,.4]) {
+              block(s*.32,.38,leg,.23,.65,.26,body,light);
+              block(s*.32,.1,leg+.04,.28,.2,.32,dark);
+            }
+          } else {
+            block(s*.32,.25,.19,.18,.42,.2,dark);
+            block(s*.32,.08,.32,.26,.16,.35,phoenix ? "#e9a64b" : dark);
+          }
+          const first=scene.boxes.length;
+          for (let i=0;i<(adult ? 5 : 4);i++) {
+            const h=[.42,.58,.68,.56,.38][i];
+            block(s*(.54+i*.25),1.08+i*.05-h*.35,-.24-i*.07,.27,h,.2,
+              phoenix ? (i%2 ? "#ffbb4b" : "#f47b3f") : owl ? (i%2 ? light : body) : light);
+          }
+          rotateBoxes(scene,first,rotation(x+s*.45*size,y+1.08*size,z-.24*size,0,s*(.15+.54*wave)));
+        }
+        for (let i=0;i<3;i++) {
+          const tailX=(i-1)*.21+Math.sin(time*4-i*.45)*.05;
+          block(tailX,.69+i*.1,-1.02-i*.19,.19,.19,.4,phoenix ? (i===1 ? "#ffe179" : "#f99638") : pegasus ? "#c9b1ef" : dark);
+        }
+      }
+      if (mounted) {
+        block(0,1.19,-.42,1.08,.16,.91,"#a95e59","#f7c879");
+        for (const s of [-1,1]) block(s*.54,.98,-.42,.12,.49,.23,"#bc8060","#f7c879");
+      }
+      return;
+    }
     const fox = kind==="fox", cat = kind==="cat", griffin = kind==="griffin";
     if ((cat || fox) && stage===1) {
       block(0,.18,0,1.62,.37,1.36,"#c77a44","#fcbd65");
@@ -438,8 +679,7 @@
       rotateBoxes(scene,first,rotation(x,y+.62*size,z-.82*size,0,.28*Math.sin(time*4)));
       return;
     }
-    const sea = griffin ? "#d38836" : "#16bfae";
-    const mint = griffin ? "#ffeac2" : "#72f3d1";
+    const [sea,mint] = eggSpots[kind];
     const teal = griffin ? "#98613e" : "#137f99";
     const cream = "#fff3bb";
     if (stage===1) {
@@ -502,11 +742,40 @@
   }
 
   function canRide(pet,kind) {
-    return pet===4 && (kind==="dragon" || kind==="griffin");
+    return pet===4 && Object.hasOwn(eggSpots,kind);
   }
 
-  function adventurer(scene,avatar,x,y,z,scale,depth,{pet,petKind,riding,legendary,time,guard=Infinity,arms=0,fly=false,windAge=Infinity,windTarget}) {
+  // Keep large parties clear of the island words. Extra pets follow on little clouds.
+  function followPlayer(scene,followers,x,y,z,unit,time,mounted) {
+    const count=followers.length;
+    for (let i=0;i<count;i++) {
+      const {kind,stage}=followers[i];
+      const sky=stage>1 && Object.hasOwn(eggSpots,kind);
+      const phase=time+i*.49;
+      const size=[0,.43,.39,.46,.52][stage]*(sky ? .85 : 1)*(count>5 ? .67 : count>2 ? .82 : 1);
+      let dx=-1.15, dz=.02, height=sky ? .38+.08*Math.sin(phase*4) : .025;
+      if (i>=5) {
+        const row=Math.floor((i-5)/4), side=i%2 ? -1 : 1;
+        dx=side*((i-5)%4<2 ? 2.12 : 1.29)-.09;
+        dz=-.34;
+        height=.92+row*.8+.05*Math.sin(phase*3);
+        if (!sky) scene.cube(x+dx*unit,y+(height-.045)*unit,z+dz*unit,.62*unit,.09*unit,.5*unit,"#9bd1d5","#e2fcff");
+      } else if (count===2 && i===1) {
+        dx=.34; dz=1.15;
+      } else if (count>2) {
+        const n=Math.min(5,count);
+        const slot=i%5-(n-1)*.5;
+        dx=slot*(n<5 ? .96 : .88)+.38;
+        dz=1.02-.1*Math.abs(slot);
+      }
+      if (mounted && count<=2) {dx=i===0?-1.6:1.6; dz=.32;}
+      petModel(scene,x+dx*unit,y+height*unit,z+dz*unit,unit*size,stage,phase,false,kind,Infinity);
+    }
+  }
+
+  function adventurer(scene,avatar,x,y,z,scale,depth,{pet,petKind,followers=[],riding,legendary,time,guard=Infinity,arms=0,fly=false,windAge=Infinity,windTarget}) {
     const unit = scale/.095;
+    followPlayer(scene,followers,x,y,z,unit,time,riding);
     if (riding && canRide(pet,petKind)) {
       const size = unit*1.03;
       y += (.34+.11*Math.sin(time*3.4))*unit;
@@ -519,7 +788,7 @@
       const swoop = Math.sin(t*Math.PI);
       const size = [0,.45,.39,.55,.76][pet]*unit;
       const px = x+(1.18+(pet===4 ? .36 : 0))*unit;
-      const walks = petKind==="cat" || petKind==="fox" || pet===1;
+      const walks = pet===1 || !Object.hasOwn(eggSpots,petKind);
       const py = y+((walks ? .02 : .45+.16*Math.sin(time*4))+.43*swoop)*unit;
       petModel(scene,px,py,z+swoop*unit,size,pet,time,false,petKind,windAge);
       if (windAge<650) gust(scene,px+size*.64,py+size,z,windTarget,windAge);
@@ -656,7 +925,7 @@
     }
   }
 
-  function battle(view,{width,height,world,floor,player,monster,playerLift=0,cpuLift=0,attack,feedback,winner,now=0,motion=true,friend=false,participants,attackPlayerId,attackTargetId,winAge=now,pet=0,petKind="dragon",riding=false,legendary="",petGuardAge=Infinity,coop=false,windAge=Infinity,returnAge=Infinity}) {
+  function battle(view,{width,height,world,floor,player,monster,playerLift=0,cpuLift=0,attack,feedback,winner,now=0,motion=true,friend=false,participants,attackPlayerId,attackTargetId,winAge=now,pet=0,petKind="dragon",followers=[],riding=false,legendary="",petGuardAge=Infinity,coop=false,windAge=Infinity,returnAge=Infinity}) {
     const group = participants?.length ? participants.slice(0,4) : null;
     if (!width || !height || (!group && (!player || (!monster && world!==8 && world!==7)))) return;
     const scene = makeScene();
@@ -682,6 +951,7 @@
     let scale = celebration ? Math.min(ordinaryScale,height/6.25,width/(group ? group.length*spacing+2.9 : 8.8)) : ordinaryScale;
     if (raid) scale = Math.min(width/(group.length*spacing+4.8),height/6.15);
     else if (mounted || (!group && (legendary || celestial))) scale = Math.min(scale,width/7.85,height/(mounted?5.45:5.1));
+    if (followers.length) scale=Math.min(scale,width/(followers.length>5 ? 9.5 : 8.4),height/5.2);
     const visibleHalf = Math.max(3.05,width/scale*.49);
     terrain(scene,world,floor,visibleHalf);
     const spread = Math.min(visibleHalf-.95,width/scale*.24,celebration || mounted || pet ? 2.25 : Infinity);
@@ -756,7 +1026,7 @@
       const fly = won && canFly(player) && !mounted;
       const pose = (fly || (won && mounted)) ? flightPose(-spread) : {x:-spread,y:playerY,z:.1};
       const head = adventurer(scene,player,pose.x,pose.y,pose.z,pScale,.92,{
-        pet,petKind,riding:mounted,legendary,time,guard:petGuardAge,fly,windAge:gustAge,windTarget:spread
+        pet,petKind,followers,riding:mounted,legendary,time,guard:petGuardAge,fly,windAge:gustAge,windTarget:spread
       });
       if (won && legendary!=="crown") crown(pose.x,head,pose.z+(mounted ? -.42 : player.kind==="dragon" ? .28 : 0),player.kind==="dragon");
       if (away) {
@@ -836,7 +1106,7 @@
     view.render({boxes:scene.boxes,billboards:scene.billboards,target:[0,center,0],scale});
   }
 
-  function jump(view,{width,height,floor,world,player,tiles,avatarX,avatarY=0,jumping=false,friend,pet=0,petKind="dragon",riding=false,legendary="",now=0,motion=true,petGuardAge=Infinity}) {
+  function jump(view,{width,height,floor,world,player,tiles,avatarX,avatarY=0,jumping=false,friend,pet=0,petKind="dragon",followers=[],riding=false,legendary="",now=0,motion=true,petGuardAge=Infinity}) {
     if (!width || !height || !player || !tiles.length) return;
     const scene = makeScene();
     const {cube,text} = scene;
@@ -902,7 +1172,7 @@
     const playerDepth = spriteHeight*.44*sharedScale;
     const factor = riding && canRide(pet,petKind) ? .67 : 1;
     adventurer(scene,player,playerX,lift,playerZ,playerScale*factor,playerDepth*factor,{
-      pet,petKind,riding,legendary,time:motion ? now/1000 : 0,arms:forwardArms,guard:petGuardAge
+      pet,petKind,followers,riding,legendary,time:motion ? now/1000 : 0,arms:forwardArms,guard:petGuardAge
     });
     if (showFriend) {
       const other = friend.avatar;
@@ -964,18 +1234,27 @@
     view.render({boxes:scene.boxes,billboards:scene.billboards,target:[0,1.32,0],scale});
   }
 
-  function companion(view,{width=view.canvas?.clientWidth,height=view.canvas?.clientHeight,now=0,pet=0,petKind="dragon",player,riding=false,legendary="",motion=true,yaw}) {
+  function companion(view,{width=view.canvas?.clientWidth,height=view.canvas?.clientHeight,now=0,pet=0,petKind="dragon",followers=[],player,riding=false,legendary="",motion=true,yaw}) {
     if (!width || !height || !player) return;
     if (Number.isFinite(yaw)) view.yaw=yaw;
     const scene=makeScene();
     const mounted = riding && canRide(pet,petKind);
     const paired = pet && !mounted;
-    adventurer(scene,player,paired ? -.64 : 0,0,0,.095,.92,{
-      pet,petKind,riding,legendary,time:motion ? now/1000 : 0
+    adventurer(scene,player,paired && !followers.length ? -.64 : 0,0,0,.095,.92,{
+      pet,petKind,followers,riding,legendary,time:motion ? now/1000 : 0
     });
-    const w = mounted ? 5.1 : paired && legendary ? 5.35 : paired || legendary ? 4.4 : 3.2;
-    const h = mounted ? 5.1 : paired ? 4.12 : legendary ? 3.85 : 3.3;
+    const w = followers.length ? 5.7 : mounted ? 5.1 : paired && legendary ? 5.35 : paired || legendary ? 4.4 : 3.2;
+    const h = mounted ? (followers.length ? 6.3 : 5.1) : paired ? 4.12 : legendary ? 3.85 : 3.3;
     view.render({boxes:scene.boxes,target:[0,mounted ? 1.92 : legendary ? 1.28 : 1.07,0],scale:Math.min(width/w,height/h)});
+  }
+
+  function petPortrait(view,kind) {
+    const scene=makeScene();
+    petModel(scene,0,0,0,1,2,.19,false,kind,Infinity);
+    const low=["turtle","seal","axolotl"].includes(kind);
+    const wide=Object.hasOwn(eggSpots,kind);
+    const scale=Math.min(view.canvas.clientWidth/(wide ? 3.4 : 2.2),view.canvas.clientHeight/(low ? 1.96 : 2.55));
+    view.render({boxes:scene.boxes,target:[0,low ? .51 : kind==="skywhale" ? .78 : .93,0],scale});
   }
 
   function specimen(view,{width=view.canvas?.clientWidth,height=view.canvas?.clientHeight,now=0,world=0,monster,motion=true,yaw}) {
@@ -995,5 +1274,5 @@
     view.render({boxes:scene.boxes,target:[0,world>=7 ? 1.26 : 1.16,0],scale:Math.min(width,height)/extent});
   }
 
-  window.VoxelScenes = {battle,jump,avatar,levelUp,companion,specimen};
+  window.VoxelScenes = {battle,jump,avatar,levelUp,companion,petPortrait,specimen};
 })();

@@ -82,6 +82,32 @@
     return (session?.room.coop ? "달리 끝말잇기에서 같이 보스를 물리쳐요! " : "달리 끝말잇기에서 함께 놀아요! ") + $("friendLink").value;
   }
 
+  // Encode the same public invitation as the share buttons, locally and once per room.
+  function drawInviteCode(url) {
+    const canvas=$("friendQr"), box=$("friendQrBox");
+    if (!url || typeof qrcode!=="function") {
+      box.hidden=true;
+      canvas.width=0;
+      delete canvas.dataset.url;
+      return;
+    }
+    if (canvas.dataset.url===url) return;
+    const code=qrcode(0,"M");
+    code.addData(url);
+    code.make();
+    const size=code.getModuleCount(), cell=8;
+    canvas.width=canvas.height=(size+8)*cell;
+    const ctx=canvas.getContext("2d");
+    ctx.fillStyle="#fff";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle="#101810";
+    for (let row=0;row<size;row++) for (let col=0;col<size;col++) {
+      if (code.isDark(row,col)) ctx.fillRect((col+4)*cell,(row+4)*cell,cell,cell);
+    }
+    canvas.dataset.url=url;
+    box.hidden=false;
+  }
+
   function playerName(room,player) {
     if (!player) return "친구";
     const name = player.profile.name || "플레이어";
@@ -126,13 +152,15 @@
     $("friendLeave").hidden = !room;
     $("friendShareArea").hidden = !room || room.status !== "waiting" ||
       (room.groupBattle && room.players.length >= room.maxPlayers);
+    const link=$("friendShareArea").hidden ? "" : inviteLink(room.id);
+    $("friendLink").value=link;
+    drawInviteCode(link);
     renderLobby(room);
     if (room?.status === "waiting") {
       $("friendStatus").textContent = room.groupBattle
         ? (room.players.length + "/" + room.maxPlayers + "명 · " +
           (room.players[0].id === session.playerId ? "친구를 초대하고 시작 버튼을 눌러 주세요." : "방장이 시작할 때까지 기다려 주세요."))
         : "친구에게 초대 링크를 보내 주세요. 친구가 들어오면 바로 시작해요!";
-      $("friendLink").value = inviteLink(room.id);
       const message = encodeURIComponent(shareText());
       const apple = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
         (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
