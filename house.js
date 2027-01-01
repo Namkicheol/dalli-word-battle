@@ -66,8 +66,18 @@
     const house=normalize(wallet.house), piece=house.placed.find(p=>p.x===x && p.y===y);
     if (avatarMove) { if(piece){message='가구가 없는 칸을 골라 주세요!';render();return;} avatar={x,y};avatarMove=false;message='여기로 이동했어요!';render();return; }
     if (hidden) {
-      if (!treasure || treasure.x!==x || treasure.y!==y) {message='반짝이는 바닥 칸을 찾아 눌러 보세요!';render();return;}
-      mutate((h,current)=>{const allowance=1+(current.wins||0)+Math.floor((current.jumpBest||0)/50);if(h.rewards>=allowance){treasure=null;return '이번 보물은 이미 찾았어요. 새 승리나 점프 기록을 기다려 주세요.';}h.rewards++;current.gems++;treasure=null;return '보물 발견! 보석 1개를 찾았어요 💎';});return;
+      if (!treasure) return;
+      if (treasure.x!==x || treasure.y!==y) {message='반짝이는 바닥 칸을 찾아 눌러 보세요!';render();return;}
+      treasure=null;
+      mutate((h,current)=>{
+        const allowance=1+(current.wins||0)+Math.floor((current.jumpBest||0)/50);
+        if (h.rewards>=allowance) return '이번 보물은 이미 찾았어요. 새 승리나 점프 기록을 기다려 주세요.';
+        if (Math.random()<.25) return '이번엔 보물이 없네요! 밖으로 나왔다가 다시 숨어 보세요.';
+        h.rewards++;
+        current.gems++;
+        return '보물 발견! 보석 1개를 찾았어요 💎';
+      });
+      return;
     }
     if (mode==='move' && active) {
       if(piece && !(piece.x===active.x && piece.y===active.y)) {message='이미 가구가 있는 칸이에요.'; render(); return;}
@@ -131,7 +141,7 @@
     if(!list.children.length)list.append(el('p','house-empty','보관함이 비었어요. 상점에서 물건을 골라 보세요!'));
     let piece=active && h.placed.find(p=>p.x===active.x&&p.y===active.y);const actions=dialog.querySelector('.house-actions');actions.replaceChildren();
     if(hidden){actions.append(button('🚪 밖으로 나오기',()=>{hidden=null;treasure=null;const free=[];for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++)if(!h.placed.some(p=>p.x===x&&p.y===y))free.push({x,y});if(free.length)avatar=free.sort((a,b)=>Math.abs(a.x-avatar.x)+Math.abs(a.y-avatar.y)-Math.abs(b.x-avatar.x)-Math.abs(b.y-avatar.y))[0];message='밖으로 나왔어요!';render();}));}
-    else if(piece){actions.append(button('🙈 숨기',()=>{hidden={...active};avatar={...active};avatarMove=false;const allowance=1+(wallet.wins||0)+Math.floor((wallet.jumpBest||0)/50);if(h.rewards<allowance){const empty=[];for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++)if(!h.placed.some(p=>p.x===x&&p.y===y))empty.push({x,y});treasure=empty.length?empty[(h.rewards*17+11)%empty.length]:null;message=treasure?`꼭꼭 숨었어요! 가로 ${treasure.x+1}, 세로 ${treasure.y+1}에 있는 반짝이는 칸을 눌러 보세요!`:'빈 칸을 만들어 보물을 찾아보세요!';}else{treasure=null;message='꼭꼭 숨었어요! 새 승리 또는 점프 최고 기록 50점마다 보물이 다시 열려요.';}render();}),button('↗ 이동',()=>{mode='move';message='옮길 빈 칸을 골라 주세요.';render();}),button('↻ 회전',()=>mutate(house=>{const p=house.placed.find(p=>p.x===active.x&&p.y===active.y);if(!p)return '가구를 다시 선택해 주세요.';p.rotation=(p.rotation+1)%4;return '방향을 바꿨어요!';})),button('▣ 보관',()=>mutate(house=>{const i=house.placed.findIndex(p=>p.x===active.x&&p.y===active.y);if(i<0)return '가구를 다시 선택해 주세요.';const p=house.placed[i];if((house.inventory[p.type]||0)>=999)return '보관함이 가득 찼어요!';house.placed.splice(i,1);house.inventory[p.type]=(house.inventory[p.type]||0)+1;selected=p.type;active=null;mode='place';return '보관함에 넣었어요!';})));}
+    else if(piece){actions.append(button('🙈 숨기',()=>{hidden={...active};avatar={...active};avatarMove=false;const allowance=1+(wallet.wins||0)+Math.floor((wallet.jumpBest||0)/50);if(h.rewards<allowance){const empty=[];for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++)if(!h.placed.some(p=>p.x===x&&p.y===y))empty.push({x,y});treasure=empty.length?empty[Math.floor(Math.random()*empty.length)]:null;message=treasure?`꼭꼭 숨었어요! 가로 ${treasure.x+1}, 세로 ${treasure.y+1}에 있는 반짝이는 칸을 눌러 보세요!`:'빈 칸을 만들어 보물을 찾아보세요!';}else{treasure=null;message='꼭꼭 숨었어요! 새 승리 또는 점프 최고 기록 50점마다 보물이 다시 열려요.';}render();}),button('↗ 이동',()=>{mode='move';message='옮길 빈 칸을 골라 주세요.';render();}),button('↻ 회전',()=>mutate(house=>{const p=house.placed.find(p=>p.x===active.x&&p.y===active.y);if(!p)return '가구를 다시 선택해 주세요.';p.rotation=(p.rotation+1)%4;return '방향을 바꿨어요!';})),button('▣ 보관',()=>mutate(house=>{const i=house.placed.findIndex(p=>p.x===active.x&&p.y===active.y);if(i<0)return '가구를 다시 선택해 주세요.';const p=house.placed[i];if((house.inventory[p.type]||0)>=999)return '보관함이 가득 찼어요!';house.placed.splice(i,1);house.inventory[p.type]=(house.inventory[p.type]||0)+1;selected=p.type;active=null;mode='place';return '보관함에 넣었어요!';})));}
     if(!hidden && !piece) actions.append(button('🚶 캐릭터 이동',()=>{avatarMove=true;selected=null;message='캐릭터가 갈 빈 칸을 눌러 주세요!';render();}));
     dialog.querySelector('.house-status').textContent=message || '처음 받은 침대와 화분으로 집을 꾸며 보세요.';draw(h);
   }
