@@ -398,7 +398,9 @@
   const eggSpots = {
     dragon:["#16bfae","#72f3d1"],griffin:["#d38836","#ffeac2"],
     owl:["#99635d","#edab57"],pegasus:["#aa83d8","#ec9db8"],
-    phoenix:["#ef482d","#ff9a2b"],skywhale:["#5389d5","#4acee1"]
+    phoenix:["#ef482d","#ff9a2b"],skywhale:["#5389d5","#4acee1"],
+    butterfly:["#7752c5","#ed87b5"],bee:["#f2b934","#393441"],
+    ladybug:["#ed4045","#292c3b"],beetle:["#168d91","#153b4a"]
   };
 
   // Local units keep the hatchling, flying mount and jump companion in proportion.
@@ -407,6 +409,173 @@
       scene.cube(x+dx*size,y+dy*size,z+dz*size,w*size,h*size,d*size,color,top);
       if (d<=.12 && dz>.22) scene.boxes.at(-1).faceCenter=x;
     };
+    if (kind==="mantis") {
+      const leaf="#63bc3b", lime="#a2e958", pale="#e9ffa0", deep="#217047";
+      const gusting=windAge<650;
+      const sway=Math.sin(time*3)*.04;
+      // Segmented abdomen and long neck under a broad triangular face.
+      block(0,.65,-.28,.47,.4,1.17,deep,leaf);
+      block(0,.69,-.94,.29,.28,.38,leaf,lime);
+      block(0,.91,.17,.37,.81,.4,leaf,lime);
+      block(0,.91,.39,.21,.58,.06,pale);
+      block(0,1.51+sway,.36,1.11,.38,.68,leaf,lime);
+      block(0,1.29+sway,.41,.77,.23,.59,lime);
+      block(0,1.15+sway,.48,.42,.14,.43,pale);
+      block(0,1.29+sway,.72,.21,.05,.04,deep);
+      for (const s of [-1,1]) {
+        block(s*.44,1.54+sway,.65,.36,.37,.28,pale,"#f6ffce");
+        block(s*.44,1.56+sway,.81,.21,.24,.065,"#163449");
+        block(s*.4,1.62+sway,.86,.08,.09,.04,"#fffdf2");
+        block(s*.2,1.82+sway,.32,.06,.29,.07,deep);
+        block(s*.28,1.98+sway,.32,.18,.08,.08,deep);
+        block(s*.4,2.04+sway,.32,.11,.14,.12,lime);
+        for (const leg of [-.61,.02]) {
+          block(s*.4,.59,leg,.46,.14,.16,leaf);
+          block(s*.64,.34,leg,.13,.55,.14,deep);
+          block(s*.68,.07,leg+.07,.23,.13,.29,leaf);
+        }
+        const front=scene.boxes.length;
+        block(s*.48,.87,.47,.55,.16,.21,deep);
+        block(s*.77,1.11,.53,.2,.64,.24,leaf,lime);
+        block(s*.75,1.46,.55,.18,.16,.22,lime);
+        block(s*.66,1.24,.73,.11,.42,.11,pale);
+        block(s*.59,1.04,.73,.12,.16,.13,pale);
+        rotateBoxes(scene,front,rotation(x+s*.28*size,y+.9*size,z+.46*size,0,
+          -s*(gusting ? .9+.45*Math.sin(windAge*.032) : .15+.11*Math.sin(time*4))));
+        const wing=scene.boxes.length;
+        block(s*.23,.89,-.48,.34,.12,1.31,leaf,lime);
+        if (gusting) {
+          block(s*.83,.91,-.46,.91,.08,.87,"#cdffd5");
+          block(s*1.32,.94,-.56,.28,.09,.52,"#efff9f");
+          rotateBoxes(scene,wing,rotation(x+s*.18*size,y+.88*size,z-.43*size,0,s*(.6+.6*Math.sin(windAge*.035))));
+        }
+      }
+      return;
+    }
+    if (stage>=2 && kind==="butterfly") {
+      const flap=Math.sin(time*7+(windAge<650 ? windAge*.016 : 0));
+      const dark="#41385e", body="#8c75af", light="#dac5ec";
+      block(0,.69,-.1,.6,.86,1.05,body,light);
+      block(0,1.19,.47,.91,.75,.7,"#ae94c5",light);
+      block(0,1.03,.84,.48,.22,.08,"#f4d8ed");
+      for (const s of [-1,1]) {
+        block(s*.25,1.27,.835,.14,.19,.05,dark);
+        block(s*.22,1.32,.866,.05,.06,.025,"#ffffff");
+        block(s*.35,1.07,.84,.12,.07,.03,"#ef9dbe");
+        block(s*.25,1.68,.43,.09,.3,.09,dark);
+        block(s*.31,1.84,.43,.17,.13,.14,"#f3b9de");
+        for (const leg of [-.44,-.05,.32]) block(s*.34,.19,leg,.12,.32,.12,dark);
+        const first=scene.boxes.length;
+        block(s*.68,1.15,-.29,.65,.98,.15,"#4869d2","#85b7ff");
+        block(s*1.02,1.3,-.29,.48,.86,.15,"#6359c9","#91c2ff");
+        block(s*1.27,1.32,-.29,.25,.62,.15,"#7452b9","#a4c8ff");
+        block(s*.72,.67,-.29,.59,.54,.15,"#7e5cc4","#b58ae4");
+        block(s*1.04,.65,-.29,.39,.43,.15,"#5f7cdd","#a4caff");
+        block(s*1.21,.7,-.29,.16,.25,.15,"#6654b9");
+        block(s*.96,1.37,-.19,.27,.29,.04,"#fbe17d");
+        block(s*.96,1.37,-.16,.12,.13,.025,"#ed87b5");
+        block(s*.76,.7,-.19,.2,.19,.04,"#bdf2ee");
+        rotateBoxes(scene,first,rotation(x+s*.38*size,y+1.04*size,z-.29*size,0,s*(.1+.35*flap)));
+      }
+      if (mounted) {
+        block(0,1.19,-.42,.84,.14,.72,"#a95e59","#f7c879");
+        for (const s of [-1,1]) block(s*.42,1,-.42,.1,.35,.19,"#bc8060");
+      }
+      return;
+    }
+    if (stage>=2 && kind==="bee") {
+      const flap=Math.sin(time*12+(windAge<650 ? windAge*.025 : 0));
+      const dark="#393441", gold="#f2b934", cream="#fff1ca";
+      for (let i=0;i<5;i++) {
+        const w=i===0 ? .82 : 1.02;
+        block(0,.69,-.78+i*.28,w,.86,.28,i%2 ? dark : gold,i%2 ? "#59505a" : "#ffe078");
+      }
+      block(0,1.05,.64,.9,.75,.65,gold,"#ffe078");
+      block(0,.88,.99,.53,.2,.07,cream);
+      for (const s of [-1,1]) {
+        block(s*.26,1.13,.99,.15,.19,.05,dark);
+        block(s*.23,1.18,1.02,.05,.06,.025,"#ffffff");
+        block(s*.35,.94,1,.11,.07,.03,"#f2938d");
+        block(s*.25,1.52,.56,.08,.25,.08,dark);
+        block(s*.3,1.65,.56,.14,.12,.13,dark);
+        for (const leg of [-.59,-.18,.25]) block(s*.42,.2,leg,.13,.34,.13,dark);
+        const first=scene.boxes.length;
+        block(s*.63,1.11,-.37,.52,.15,.64,"#b9e8f1","#f3ffff");
+        block(s*.91,1.13,-.48,.36,.12,.5,"#d4f5f6","#ffffff");
+        block(s*.72,1.13,-.03,.46,.13,.4,"#caedf2","#ffffff");
+        rotateBoxes(scene,first,rotation(x+s*.4*size,y+1.1*size,z-.3*size,0,s*(.18+.4*flap)));
+      }
+      block(0,.61,-1.02,.23,.2,.28,dark);
+      block(0,.61,-1.2,.1,.1,.18,"#736171");
+      if (mounted) {
+        block(0,1.19,-.42,.98,.16,.8,"#a95e59","#f7c879");
+        for (const s of [-1,1]) block(s*.49,.99,-.42,.1,.38,.2,"#bc8060");
+      }
+      return;
+    }
+    if (stage>=2 && (kind==="ladybug" || kind==="beetle")) {
+      const lady = kind==="ladybug", adult = stage===4;
+      const dark = lady ? "#292c3b" : "#153b4a";
+      const shell = lady ? "#ed4045" : "#168d91";
+      const shine = lady ? "#ff7970" : "#65d9c7";
+      const moving = windAge<650;
+      const flap = moving ? .48+.34*Math.sin(windAge*.03) : 0;
+      // Rounded, stepped abdomen and a separate friendly head face toward +Z.
+      block(0,.49,-.16,1.34,.53,1.6,dark,lady?"#414351":"#27616b");
+      block(0,.64,-.19,1.45,.35,1.55,shell,shine);
+      block(0,.69,.67,1.05,.66,.68,dark,lady?"#494b59":"#286d74");
+      block(0,.55,1.005,.58,.24,.09,lady?"#41414e":"#225966");
+      for (const s of [-1,1]) {
+        // Six short articulated legs remain below the shell silhouette.
+        for (const dz of [-.67,-.08,.5]) {
+          const step = .035*Math.sin(time*6+dz*5+s);
+          block(s*.76,.35+step,dz,.31,.16,.19,dark);
+          block(s*.86,.18+step,dz+.04,.18,.29,.22,dark);
+          block(s*.91,.07,dz+.11,.24,.12,.3,dark);
+        }
+        block(s*.3,.77,1.025,.2,.25,.065,"#fffdf3");
+        block(s*.3,.77,1.065,.115,.16,.035,"#172430");
+        block(s*.27,.83,1.089,.045,.05,.02,"#ffffff");
+        block(s*.43,.57,1.02,.14,.07,.035,lady?"#f18e85":"#71cfc1");
+        for (let row=-1;row<=1;row++) {
+          const top=row===0 ? 1.17 : 1.09, dz=-.19+row*.46;
+          const dx=row===0 ? .43 : .31;
+          block(s*.34,top-.16,dz,.64,.32,.46,shell,shine);
+          block(s*dx,top+.025,dz,.21,.06,.23,lady ? dark : shell);
+        }
+        if (lady) {
+          block(s*.53,.86,.595,.17,.19,.045,dark);
+          block(s*.37,1.14,.66,.09,.3,.09,dark);
+          block(s*.43,1.32,.66,.16,.11,.13,dark);
+        } else {
+          block(s*.45,.95,.56,.11,.12,.05,shine);
+        }
+        if (moving) {
+          const wing = scene.boxes.length;
+          block(s*.97,1.02,-.2,.72,.08,.94,lady?"#ffe5c5":"#b4f8df");
+          block(s*1.23,1.03,-.3,.27,.09,.62,lady?"#fff4db":"#d6fff0");
+          rotateBoxes(scene,wing,rotation(x+s*.63*size,y+1.02*size,z-.2*size,0,s*flap));
+        }
+      }
+      // A narrow central seam keeps the two wing cases legible from above.
+      block(0,1.02,-.2,.045,.29,1.28,dark);
+      if (!lady) {
+        // The raised central horn branches into two unmistakable prongs.
+        block(0,1.12,.66,.27,.29,.3,dark,shine);
+        block(0,1.32,.84,.23,.28,.29,dark,shine);
+        block(0,1.5,1.03,.2,.22,.28,dark,shine);
+        for (const s of [-1,1]) {
+          block(s*.14,1.64,1.17,.19,.14,.26,dark,shine);
+          block(s*.22,1.76,1.26,.12,.22,.17,dark,shine);
+        }
+        if (adult) block(0,1.28,.79,.075,.19,.045,shine);
+      }
+      if (mounted) {
+        block(0,1.18,-.42,.88,.13,.65,"#a85b3e","#f6c97b");
+        for (const s of [-1,1]) block(s*.48,1.02,-.42,.1,.36,.16,"#c98047","#ffe1a0");
+      }
+      return;
+    }
     if (kind==="corgi") {
       const fur="#d88743", light="#fff1d5", dark="#553d36";
       block(0,.57,-.14,.96,.66,1.48,fur,"#f3ab60");
@@ -763,7 +932,7 @@
         const row=Math.floor((i-5)/4), side=i%2 ? -1 : 1;
         dx=side*((i-5)%4<2 ? 2.12 : 1.29)-.09;
         dz=-.34;
-        height=.92+row*.8+.05*Math.sin(phase*3);
+        height=.92+row*(count>17 ? .56 : .8)+.05*Math.sin(phase*3);
         if (!sky) scene.cube(x+dx*unit,y+(height-.045)*unit,z+dz*unit,.62*unit,.09*unit,.5*unit,"#9bd1d5","#e2fcff");
       } else if (count===2 && i===1) {
         dx=.34; dz=1.15;
@@ -781,9 +950,27 @@
     }
   }
 
-  function adventurer(scene,avatar,x,y,z,scale,depth,{pet,petKind,followers=[],riding,legendary,time,guard=Infinity,arms=0,fly=false,windPet=petKind,windAge=Infinity,windTarget}) {
+  function carryEggs(scene,eggs,x,y,z,unit) {
+    const cols=Math.min(eggs.length,eggs.length>6 ? 4 : 3);
+    const rows=Math.ceil(eggs.length/cols);
+    const size=unit*Math.min(.46,1.03/cols,.91/rows);
+    const gap=1.23*size;
+    scene.cube(x,y+.04*unit,z,cols*gap+.1*unit,.09*unit,rows*gap+.08*unit,"#a96934","#ffc565");
+    eggs.forEach((kind,i)=>{
+      const row=Math.floor(i/cols), n=Math.min(cols,eggs.length-row*cols);
+      const dx=(i%cols-(n-1)*.5)*gap, dz=((rows-1)*.5-row)*gap;
+      petModel(scene,x+dx,y+.08*unit,z+dz,size,1,0,false,kind,Infinity);
+    });
+  }
+
+  function adventurer(scene,avatar,x,y,z,scale,depth,{pet,petKind,followers=[],riding,legendary,time,guard=Infinity,arms=0,fly=false,crowned=false,windPet=petKind,windAge=Infinity,windTarget}) {
     const unit = scale/.095;
-    followPlayer(scene,followers,x,y,z,unit,time,riding,windPet,windAge,windTarget);
+    const eggs=pet===1 ? [petKind] : [];
+    const hatched=followers.filter(f=>{
+      if (f.stage===1) eggs.push(f.kind);
+      return f.stage>1;
+    });
+    followPlayer(scene,hatched,x,y,z,unit,time,riding,windPet,windAge,windTarget);
     if (windPet!==petKind) windAge=Infinity;
     if (riding && canRide(pet,petKind)) {
       const size = unit*1.03;
@@ -792,12 +979,12 @@
       if (windAge<650) gust(scene,x+size*.72,y+size,z,windTarget,windAge);
       y += 1.04*size;
       z -= .41*size;
-    } else if (pet) {
+    } else if (pet>=2) {
       const t = Math.max(0,Math.min(1,guard/800));
       const swoop = Math.sin(t*Math.PI);
       const size = [0,.45,.39,.55,.76][pet]*unit;
       const px = x+(1.18+(pet===4 ? .36 : 0))*unit;
-      const walks = pet===1 || !Object.hasOwn(eggSpots,petKind);
+      const walks = !Object.hasOwn(eggSpots,petKind);
       const py = y+((walks ? .02 : .45+.16*Math.sin(time*4))+.43*swoop)*unit;
       petModel(scene,px,py,z+swoop*unit,size,pet,time,false,petKind,windAge);
       if (windAge<650) gust(scene,px+size*.64,py+size,z,windTarget,windAge);
@@ -817,7 +1004,12 @@
       addGear(scene,avatar,x,y,z,scale,depth);
     }
     legendaryGear(scene,avatar,x,y,z,scale,depth,legendary,time);
-    return y+headTop(avatar,scale);
+    const head=y+headTop(avatar,scale);
+    if (eggs.length) {
+      const crownHeight=legendary==="crown" ? .50 : crowned ? .28 : 0;
+      carryEggs(scene,eggs,x,head+crownHeight*unit,z+(avatar.kind==="dragon" ? .28*unit : 0),unit);
+    }
+    return head;
   }
 
   function terrain(scene,world,floor,halfWidth) {
@@ -961,6 +1153,7 @@
     if (raid) scale = Math.min(width/(group.length*spacing+4.8),height/6.15);
     else if (mounted || (!group && (legendary || celestial))) scale = Math.min(scale,width/7.85,height/(mounted?5.45:5.1));
     if (followers.length) scale=Math.min(scale,width/(followers.length>5 ? 9.5 : 8.4),height/5.2);
+    if (pet===1 || followers.some(f=>f.stage===1)) scale=Math.min(scale,height/(mounted ? 7.2 : celebration ? 6.8 : 5.6));
     const visibleHalf = Math.max(3.05,width/scale*.49);
     terrain(scene,world,floor,visibleHalf);
     const spread = Math.min(visibleHalf-.95,width/scale*.24,celebration || mounted || pet ? 2.25 : Infinity);
@@ -1035,7 +1228,7 @@
       const fly = won && canFly(player) && !mounted;
       const pose = (fly || (won && mounted)) ? flightPose(-spread) : {x:-spread,y:playerY,z:.1};
       const head = adventurer(scene,player,pose.x,pose.y,pose.z,pScale,.92,{
-        pet,petKind,followers,riding:mounted,legendary,time,guard:petGuardAge,fly,windPet,windAge:gustAge,windTarget:spread
+        pet,petKind,followers,riding:mounted,legendary,time,guard:petGuardAge,fly,crowned:won,windPet,windAge:gustAge,windTarget:spread
       });
       if (won && legendary!=="crown") crown(pose.x,head,pose.z+(mounted ? -.42 : player.kind==="dragon" ? .28 : 0),player.kind==="dragon");
       if (away) {
@@ -1179,7 +1372,8 @@
     const playerZ = sharedIsland ? depth*.15 : 0;
     const playerScale = bodyScale*sharedScale;
     const playerDepth = spriteHeight*.44*sharedScale;
-    const factor = riding && canRide(pet,petKind) ? .67 : 1;
+    const hasEgg=pet===1 || followers.some(f=>f.stage===1);
+    const factor = riding && canRide(pet,petKind) ? (hasEgg ? .54 : .67) : hasEgg ? .76 : 1;
     adventurer(scene,player,playerX,lift,playerZ,playerScale*factor,playerDepth*factor,{
       pet,petKind,followers,riding,legendary,time:motion ? now/1000 : 0,arms:forwardArms,guard:petGuardAge
     });
@@ -1248,22 +1442,25 @@
     if (Number.isFinite(yaw)) view.yaw=yaw;
     const scene=makeScene();
     const mounted = riding && canRide(pet,petKind);
-    const paired = pet && !mounted;
+    const paired = pet>=2 && !mounted;
+    const hasEgg=pet===1 || followers.some(f=>f.stage===1);
     adventurer(scene,player,paired && !followers.length ? -.64 : 0,0,0,.095,.92,{
       pet,petKind,followers,riding,legendary,time:motion ? now/1000 : 0
     });
     const w = followers.length ? 5.7 : mounted ? 5.1 : paired && legendary ? 5.35 : paired || legendary ? 4.4 : 3.2;
-    const h = mounted ? (followers.length ? 6.3 : 5.1) : paired ? 4.12 : legendary ? 3.85 : 3.3;
-    view.render({boxes:scene.boxes,target:[0,mounted ? 1.92 : legendary ? 1.28 : 1.07,0],scale:Math.min(width/w,height/h)});
+    const h = mounted ? (followers.length ? 6.3 : 5.1) : followers.length>15 ? 4.8 : paired ? 4.12 : legendary ? 3.85 : 3.3;
+    const center=(mounted ? 1.92 : followers.length>15 ? 1.58 : legendary ? 1.28 : 1.07)+(hasEgg ? .35 : 0);
+    view.render({boxes:scene.boxes,target:[0,center,0],scale:Math.min(width/w,height/(h+(hasEgg ? .8 : 0)))});
   }
 
   function petPortrait(view,kind) {
     const scene=makeScene();
     petModel(scene,0,0,0,1,2,.19,false,kind,Infinity);
-    const low=["turtle","seal","axolotl"].includes(kind);
+    const low=["turtle","seal","axolotl","ladybug"].includes(kind);
     const wide=Object.hasOwn(eggSpots,kind);
     const scale=Math.min(view.canvas.clientWidth/(wide ? 3.4 : 2.2),view.canvas.clientHeight/(low ? 1.96 : 2.55));
-    view.render({boxes:scene.boxes,target:[0,low ? .51 : kind==="skywhale" ? .78 : .93,0],scale});
+    const center=kind==="ladybug" ? .68 : low ? .51 : ["skywhale","beetle","bee"].includes(kind) ? .76 : .93;
+    view.render({boxes:scene.boxes,target:[0,center,0],scale});
   }
 
   function specimen(view,{width=view.canvas?.clientWidth,height=view.canvas?.clientHeight,now=0,world=0,monster,motion=true,yaw}) {

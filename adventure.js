@@ -76,10 +76,11 @@
   function showPets(progress,detail) {
     const id=selected, type=petTypes[id], stage=petStage(wallet.pets[id]);
     const active=wallet.activePet===id, team=partyMembers(wallet), together=team.includes(id);
-    const locked=!owned(id) && !type.available(wallet);
+    const price=owned(id) || type.available(wallet) ? 0 : type.price || 0;
+    const locked=!owned(id) && !type.available(wallet) && !price;
     const next=petThresholds[stage];
     const state=owned(id) ? stages[stage]+(next ? " · 성장 "+wallet.pets[id]+"/"+next : " · 성장 완료")
-      : locked ? type.goal : type.flying ? "알을 받을 수 있어요!" : "바로 데려올 수 있어요!";
+      : locked ? type.goal : price ? "보석 "+price+"개 · 보유 "+wallet.gems+"개" : type.flying ? "무료로 알을 받을 수 있어요!" : "바로 데려올 수 있어요!";
     progress.textContent=type.name+" · "+state;
     $("petTeam").textContent=team.length ? "함께 모험 중 "+team.length+"마리 · 대표 "+petTypes[wallet.activePet].name : "여러 마리를 함께 데려갈 수 있어요!";
     $("petGroups").replaceChildren();
@@ -97,31 +98,42 @@
       for (const kind of ids) {
         const p=petTypes[kind];
         const status=kind===wallet.activePet ? "대표 펫" : team.includes(kind) ? "동행 중" :
-          owned(kind) ? "쉬는 중" : p.available(wallet) ? "데려오기" : "잠김";
+          owned(kind) ? "쉬는 중" : p.available(wallet) ? "데려오기" : p.price ? "보석 "+p.price+"개" : "잠김";
         const card=pick(kind,p.name,status,status==="잠김");
+        if (p.price && !owned(kind) && !p.available(wallet)) card.querySelector("small").className="pet-price";
         card.dataset.pet=kind;
         if (team.includes(kind)) card.classList.add("with-player");
         const c=document.createElement("canvas");
         c.setAttribute("aria-hidden","true");
         card.prepend(c);
-        VoxelScenes.petPortrait(new Voxel3D.View(c,{yaw:.08,pitch:.12}),kind);
+        const pitch=["ladybug","beetle"].includes(kind) ? .5 : kind==="bee" ? .33 : .12;
+        VoxelScenes.petPortrait(new Voxel3D.View(c,{yaw:kind==="bee" ? .72 : .08,pitch}),kind);
       }
     }
-    const skill=hasWingWind(id) ? "함께 다니면 날개 바람으로 한 번 더 이을 수 있어요." : "대표 펫으로 정하면 한방 단어를 막아 줘요.";
-    detail.textContent=(stage===1 ? "알에서 깨어난 뒤 " : "")+skill+" 혼자 하는 배틀에서 펫 기술은 모두 합쳐 한 판에 한 번이에요.";
+    const skill=hasWingWind(id) ? "날개 바람으로 한 번 더 이어요." : "대표로 정하면 한방 단어를 막아 줘요.";
+    detail.textContent=(stage===1 ? "부화 후 " : "")+skill+" 혼자 하는 배틀에서 펫 기술은 한 판에 총 한 번이에요.";
     if (locked) {
       if (id==="dragon") detail.textContent="던전 드래곤을 이기면 아직 없는 펫 중 한 마리를 무작위로 받아요. "+detail.textContent;
       return;
     }
-    if (stage<4) detail.textContent+=" 동행하는 펫은 배틀 1승에 3점, 점프 1번에 1점씩 자라요.";
+    if (price && type.goal) detail.textContent=type.goal+" 달성 시 무료로 데려올 수 있어요. "+detail.textContent;
+    if (stage===1 || (!stage && type.flying)) detail.textContent+=" 머리 위 알은 배틀 1승이나 점프 3번으로 부화해요.";
+    else if (stage<4) detail.textContent+=" 동행하는 펫은 배틀 1승에 3점, 점프 1번에 1점씩 자라요.";
     if (type.flying && stage<4) detail.textContent+=" 다 자라면 타고 날 수 있어요.";
     if (!together) {
-      button("advActions",owned(id)?"함께 모험하기":type.flying?"알 데려오기":"무료로 데려오기",()=>changeWallet(w=>{
-        if (partyMembers(w).includes(id) || (!Object.hasOwn(w.pets,id) && !type.available(w))) return;
-        w.pets[id] ??= type.flying ? 0 : 3;
+      const action=price>wallet.gems ? "보석 "+(price-wallet.gems)+"개가 더 필요해요" :
+        price ? "보석 "+price+"개로 "+(type.flying ? "알 사기" : "데려오기") : owned(id) ? "함께 모험하기" : type.flying ? "알 데려오기" : "무료로 데려오기";
+      button("advActions",action,()=>changeWallet(w=>{
+        if (partyMembers(w).includes(id)) return;
+        if (!Object.hasOwn(w.pets,id)) {
+          const cost=type.available(w) ? 0 : type.price;
+          if (cost==null || cost>price || w.gems<cost) return;
+          w.gems-=cost;
+          w.pets[id]=type.flying ? 0 : 3;
+        }
         if (w.activePet) w.companions.push(id);
         else leadPet(w,id);
-      }),"pixel");
+      }),"pixel").disabled=price>wallet.gems;
       return;
     }
     if (!active) button("advActions","대표로 정하기",()=>changeWallet(w=>{
@@ -176,6 +188,7 @@
     $("advFiles").hidden=tab!=="files";
     $("petGroups").hidden=$("petTeam").hidden=tab!=="pets";
     panel.dataset.page=tab;
+    panel.insertBefore($("advActions"),$(tab==="pets" ? "advDetails" : "advFiles"));
     for(const id of ["advStage","advProgress","advList","advDetails","advActions"]) $(id).hidden=tab==="files";
     $("advFile").value=""; $("advFileStatus").textContent="";$("advImport").hidden=true;
     $("advList").dataset.page=tab;

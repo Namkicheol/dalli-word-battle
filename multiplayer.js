@@ -21,7 +21,7 @@
   new MutationObserver(()=>{ coopInvite.hidden = invite.hidden; })
     .observe(invite,{attributes:true,attributeFilter:["hidden"]});
   $("friendStatus").insertAdjacentHTML("afterend", `
-    <p id="coopRules" hidden>2~4명이 차례로 명사를 이어 거대 보스를 물리쳐 보세요! 일반 단어는 보스 체력을 1, 한방 단어는 3 깎아요. 한방 단어 뒤에는 새로 시작해요. 첫 단어는 다음 사람이 이어 갈 수 있는 명사로 골라 주세요. 차례를 넘길 때마다 팀 하트 3개 중 하나가 사라져요. 1분이 지나면 친구도 대신 차례를 넘길 수 있어요.</p>`);
+    <p id="coopRules" hidden>방장 → 보스 → 친구 → 보스 순서로 명사를 이어요. 친구가 여럿이면 입장 순서대로 돌아가요. 일반 단어로 보스 체력을 1, 한방 단어로 3 깎아요. 첫 단어는 보스가 이을 수 있어야 해요. 한방 뒤에는 새로 시작해요. 넘기면 팀 하트가 1개 줄어요. 1분 뒤에는 친구도 대신 넘길 수 있어요.</p>`);
   $("duel").insertAdjacentHTML("beforeend", `
     <div id="coopHud" hidden>
       <span id="coopHealth"></span><span id="coopLives"></span>
@@ -374,7 +374,7 @@
     const pass = $("coopPass");
     const mine = room.turn === session.playerId;
     pass.hidden = room.status !== "playing";
-    pass.disabled = session.busy || (!mine && Date.now() < room.skipAt);
+    pass.disabled = session.busy || round.bossPending || (!mine && Date.now() < room.skipAt);
     pass.textContent = mine ? "넘기기 ♥−1" : "친구 넘기기 ♥−1";
     if (!mine && !pass.hidden && Date.now() < room.skipAt) {
       skipTimer = setTimeout(()=>renderCoop(room),room.skipAt-Date.now()+100);
@@ -383,21 +383,39 @@
 
   function renderBattle(room) {
     if (!round?.multiplayer) return;
+    const entries=room.history.slice(round.used.size);
+    const pending=room.coop && room.status==="playing" && entries.length===2 && entries[1].playerId==="boss";
+    round.bossPending=!!pending;
     const friend = opponent(room);
-    if (room.groupBattle) renderGroup(room);
+    if (room.groupBattle) renderGroup(pending ? {...room,turn:null} : room);
     else if (friend) {
       $("cpuName").textContent = playerName(room,friend);
       round.friendProfile = friend.profile;
     }
     if (room.coop) renderCoop(room);
-    for (const entry of room.history.slice(round.used.size)) {
+    if (pending) entries.pop();
+    for (const entry of entries) {
       const mine = entry.playerId === session.playerId;
-      addWord(entry.word,mine || room.coop ? "player" : "cpu");
+      const boss = entry.playerId === "boss";
+      addWord(entry.word,boss || (!room.coop && !mine) ? "cpu" : "player");
       round.attackPlayerId = entry.playerId;
-      round.attackTargetId = room.coop ? null : nextActive(room,entry.playerId);
+      round.attackTargetId = room.coop ? entry.targetId : nextActive(room,entry.playerId);
       const speaker = room.players.find(player=>player.id===entry.playerId);
-      $("log").lastElementChild.setAttribute("aria-label",playerName(room,speaker)+" "+entry.word);
+      const label=boss ? "보스" : playerName(room,speaker);
+      $("log").lastElementChild.setAttribute("aria-label",label+" "+entry.word);
+      if (boss) $("log").lastElementChild.textContent="보스 · "+entry.word;
       if (mine) round.count++;
+    }
+    if (pending) {
+      const match=round;
+      round.state="cpu";
+      setLocks(true);
+      $("prompt").textContent="보스 차례";
+      status("보스가 ‘"+round.previous+"’에 이어 대답해요.");
+      setTimeout(()=>{
+        if (round===match && session?.room===room) renderBattle(room);
+      },850);
+      return;
     }
     if (room.resetChain) round.previous = "";
     if (room.status === "finished") return finishBattle(room);
@@ -412,6 +430,7 @@
     let bonus = "";
     if (room.coop && room.lastPass === room.history.length) bonus = "차례 넘김 · 팀 ♥−1 · ";
     else if (room.coop && room.resetChain && hit?.damage === 3) bonus = "한방 공격! 체력 −3 · ";
+    else if (room.coop && hit?.playerId==="boss") bonus="보스의 단어 ‘"+hit.word+"’ · "+(room.resetChain ? "새로 시작해요. " : "");
     status(bonus + (mine ? "지금 단어를 이을 차례예요!" : (playerName(room,current) + " 님 차례예요.")));
   }
 
@@ -430,7 +449,7 @@
     if (room.coop) {
       $("resultTitle").textContent = won ? "함께 보스를 물리쳤어요!" : room.reason === "lives" ? "팀 하트를 다 썼어요" : "협동 전투 종료";
       $("summary").textContent = room.reason === "resign" ? "두 명 이상이어야 함께 싸울 수 있어요." :
-        "함께 이은 단어 " + room.history.length + "개 · 한방 공격 " + room.history.filter(entry=>entry.damage===3).length + "번";
+        "우리 팀 단어 " + room.history.filter(entry=>entry.playerId!=="boss").length + "개 · 한방 공격 " + room.history.filter(entry=>entry.damage===3).length + "번";
       round.winner = won ? "player" : "cpu";
     }
     $("gemReward").hidden = $("worldUnlock").hidden = true;
@@ -455,14 +474,14 @@
 
   async function playWord(pass = false) {
     const active = session;
-    if (!active || active.busy || active.room.status !== "playing") return;
+    if (!active || active.busy || round?.bossPending || active.room.status !== "playing") return;
     if (active.room.turn !== active.playerId && !pass) return;
     const word = normalizeWord($("word").value);
     if (!pass) {
       if (!lexicon.has(word)) return rejectWord("명사 사전에서 찾을 수 없어요. 다른 명사를 써 보세요.");
       if (round.used.has(word)) return rejectWord("이미 나온 단어예요.");
       if (round.previous && !allowedStarts(last(round.previous),round.language).includes(word[0])) return rejectWord("끝 글자로 시작해야 해요.");
-      if (!round.previous && !replyCount(word)) return rejectWord("첫 단어는 친구가 이어 갈 수 있는 명사로 골라 주세요.");
+      if (!round.previous && !replyCount(word)) return rejectWord("첫 단어는 "+(round.coop ? "보스" : "친구")+"가 이어 갈 수 있는 명사로 골라 주세요.");
     }
     active.busy = true;
     $("coopPass").disabled = true;
@@ -481,7 +500,7 @@
       rejectWord(error.message);
     } finally {
       active.busy = false;
-      if (session === active && round?.state !== "finished") setLocks(active.room.turn !== active.playerId);
+      if (session === active && round?.state !== "finished") setLocks(round.bossPending || active.room.turn !== active.playerId);
       if (session === active && active.room.coop) renderCoop(active.room);
     }
   }

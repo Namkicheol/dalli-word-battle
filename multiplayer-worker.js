@@ -133,12 +133,14 @@ export function parseDictionary(html,language) {
       if (source) for (const word of JSON.parse(source)) words.add(word);
     }
   }
+  const name = language === "ko" ? "koreanFamiliar" : "englishFamiliar";
+  const familiar = new Set(html.split("const "+name+" = new Set(`")[1]?.split("`")[0].trim().split(/\s+/));
   const starts = new Map();
   for (const word of words) {
     if (!starts.has(word[0])) starts.set(word[0],[]);
     starts.get(word[0]).push(word);
   }
-  return {words,starts};
+  return {words,starts,familiar};
 }
 
 async function getDictionary(env,language) {
@@ -164,6 +166,22 @@ function hasReply(dictionary,word,language,used,maxLength=Infinity) {
   return allowedStarts(word.at(-1),language).some(letter =>
     (dictionary.starts.get(letter)||[]).some(candidate =>
       candidate !== word && !used.has(candidate) && candidate.length <= maxLength));
+}
+
+function bossReply(dictionary,word,language,used) {
+  const options=allowedStarts(word.at(-1),language)
+    .flatMap(letter=>dictionary.starts.get(letter)||[])
+    .filter(candidate=>candidate.length<=20 && !used.has(candidate));
+  // Prefer familiar nouns that still give the next teammate a playable turn.
+  const common=options.filter(candidate=>dictionary.familiar.has(candidate));
+  for (const pool of [common,options]) {
+    const start=Math.floor(Math.random()*pool.length);
+    for (let i=0;i<pool.length;i++) {
+      const reply=pool[(start+i)%pool.length];
+      if (hasReply(dictionary,reply,language,used,20)) return reply;
+    }
+  }
+  return common[0] || options[0];
 }
 
 async function readRoom(db,id) {
@@ -328,6 +346,13 @@ function playBattle(room,player,body,dictionary) {
     room.bossHP = Math.max(0,room.bossHP-damage);
     if (!room.bossHP) return finishRoom(room,"team","boss");
     room.turn = nextActivePlayer(room,player.id).id;
+    // Save both moves in the same revision so every device sees the same boss word.
+    if (hasNext) {
+      used.add(word);
+      const reply=bossReply(dictionary,word,room.language,used);
+      room.history.push({playerId:"boss",word:reply,targetId:room.turn});
+      room.resetChain=!hasReply(dictionary,reply,room.language,used,20);
+    }
     room.skipAt = Date.now() + 60_000;
     return;
   }

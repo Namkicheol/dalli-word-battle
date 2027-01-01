@@ -441,7 +441,7 @@ html.jump-keyboard-open .shell{
   .jump-keyboard-open .jump-sky + div{align-self:center;min-width:0}
 }
 </style>
-<link rel="stylesheet" href="adventure.css?v=20261227-pets">
+<link rel="stylesheet" href="adventure.css?v=20270101-insects">
 <link rel="stylesheet" href="house.css?v=20261226">
 <link rel="stylesheet" href="coop.css?v=20261227-qr">
 </head>
@@ -12679,7 +12679,7 @@ zookeeper zookeepers zoologist zoologists zoology zoom zooms zoophyte zoophytes 
 지릅 진수렁 쪽머리아픔 찌그렁 차이쨔 처마기슭 체것 층사귐 치마기슭 치미는아픔 친켠 콤뮨 턱슭 털갗 토니쿰 특수적인것 파늄 푸슭 프리머티니즘 한데부엌 허리아픔 헤도니즘 혈관성머리아픔 호쁘
 </script>
 <script src="voxel3d.js?v=20261227-pets"></script>
-<script src="voxel-scenes.js?v=20261227-wind"></script>
+<script src="voxel-scenes.js?v=20270101-insects"></script>
 <script>
 const koreanGameWords = [
   "꾼돈",
@@ -12864,21 +12864,26 @@ function stageGoal(index, jump, progress, defeated = wallet.defeated) {
 
 const petTypes = {
   cat:{name:"치즈 고양이",group:"단짝",available:()=>true},
-  fox:{name:"북극여우",group:"단짝",goal:"점프 최고 50점",available:w=>w.jumpBest>=50},
+  fox:{name:"북극여우",group:"단짝",price:4,goal:"점프 최고 50점",available:w=>w.jumpBest>=50},
   griffin:{name:"그리핀",group:"단짝",goal:"몬스터 3종 격파",flying:true,available:w=>w.defeated.length>=3},
   dragon:{name:"드래곤",group:"단짝",goal:"던전 드래곤 무작위 보상",flying:true,available:w=>Object.hasOwn(w.pets??{},"dragon")},
   corgi:{name:"웰시 코기",group:"숲속",available:()=>true},
   rabbit:{name:"달토끼",group:"숲속",goal:"배틀 1승",available:w=>w.wins>=1},
-  panda:{name:"판다",group:"숲속",goal:"배틀 3승",available:w=>w.wins>=3},
+  panda:{name:"판다",group:"숲속",price:6,goal:"배틀 3승",available:w=>w.wins>=3},
   elephant:{name:"코끼리",group:"숲속",goal:"몬스터 2종 격파",available:w=>w.defeated.length>=2},
   penguin:{name:"펭귄",group:"물가",wind:true,available:()=>true},
   turtle:{name:"바다거북",group:"물가",goal:"점프 최고 25점",available:w=>w.jumpBest>=25},
-  seal:{name:"물범",group:"물가",goal:"점프 최고 100점",available:w=>w.jumpBest>=100},
+  seal:{name:"물범",group:"물가",price:8,goal:"점프 최고 100점",available:w=>w.jumpBest>=100},
   axolotl:{name:"아홀로틀",group:"물가",goal:"점프 최고 150점",available:w=>w.jumpBest>=150},
   owl:{name:"부엉이",group:"하늘",flying:true,available:()=>true},
-  pegasus:{name:"페가수스",group:"하늘",goal:"배틀 6승",flying:true,available:w=>w.wins>=6},
+  pegasus:{name:"페가수스",group:"하늘",price:12,goal:"배틀 6승",flying:true,available:w=>w.wins>=6},
   phoenix:{name:"불사조",group:"하늘",goal:"몬스터 5종 격파",flying:true,available:w=>w.defeated.length>=5},
-  skywhale:{name:"하늘고래",group:"하늘",goal:"점프 최고 200점",flying:true,available:w=>w.jumpBest>=200}
+  skywhale:{name:"하늘고래",group:"하늘",goal:"점프 최고 200점",flying:true,available:w=>w.jumpBest>=200},
+  mantis:{name:"사마귀",group:"곤충",wind:true,available:()=>true},
+  butterfly:{name:"나비",group:"곤충",flying:true,available:()=>true},
+  bee:{name:"꿀벌",group:"곤충",flying:true,price:4,available:()=>false},
+  ladybug:{name:"무당벌레",group:"곤충",flying:true,goal:"점프 최고 30점",available:w=>w.jumpBest>=30},
+  beetle:{name:"장수풍뎅이",group:"곤충",flying:true,price:12,available:()=>false}
 };
 const legends = {
   sky:{level:10,name:"하늘 날개"},
@@ -13005,7 +13010,7 @@ function normalizeWallet(saved,legacy=0) {
     const jumpBackground = validBackground(saved.jumpBackground,jumpWorldIndex(jumpBest,defeated));
     const pets = {};
     for (const [kind,type] of Object.entries(petTypes)) {
-      if ((defeated.includes(dungeonStage) || type.available({defeated,jumpBest,wins})) && Number.isInteger(saved.pets?.[kind])) {
+      if ((defeated.includes(dungeonStage) || type.price || type.available({defeated,jumpBest,wins})) && Number.isInteger(saved.pets?.[kind])) {
         pets[kind] = Math.max(type.flying?0:3,Math.min(30,saved.pets[kind]));
       }
     }
@@ -15977,8 +15982,8 @@ if (window.Voxel3D && window.VoxelScenes) {
 }
 </script>
 <script src="house.js?v=20261226"></script>
-<script src="adventure.js?v=20261227-wind"></script>
+<script src="adventure.js?v=20270101-insects"></script>
 <script src="qrcode.min.js?v=2.0.4"></script>
-<script src="multiplayer.js?v=20261227-qr"></script>
+<script src="multiplayer.js?v=20270101-boss"></script>
 </body>
 </html>
